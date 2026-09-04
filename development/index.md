@@ -5,4 +5,6 @@ mono-blocks project.
 
 | Entry | Description |
 |---|---|
+| [Development Setup](Development-Setup) | How to run the project locally: Docker Compose, yarn commands, prerequisites, demo users |
+| [Tenant Onboarding](Tenant-Onboarding) | Workflow for onboarding new tenants: discovery, visual identity generation, configuration, integration |
 | [Tools](Tools) | Developer tools and CLI utilities |
