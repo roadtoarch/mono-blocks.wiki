@@ -228,7 +228,7 @@ Use a named `default` tenant in `tenants.json`. Log a warning when falling back.
 
 5. **Test** — visit `https://newtenant.example.com` and verify branding, fonts, and OIDC flow.
 
-See [new-tenant-prompt.md](../../new-tenant-prompt.md) for a step-by-step checklist.
+Contact the development team for a step-by-step checklist when adding a new tenant.
 
 ## Cascade Order
 

@@ -164,7 +164,7 @@ OKLCH(L, C, H) where:
 
 Example: `hsl(250, 80%, 50%)` → `oklch(0.53 0.2 250)`
 
-Use the [better-colors skill](../../../.skills/better-colors/SKILL.md) for conversion tools and gamut boundary checks.
+Use the better-colors skill (available in the project's skills directory) for conversion tools and gamut boundary checks.
 
 ## Related
 

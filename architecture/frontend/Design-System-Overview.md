@@ -81,13 +81,13 @@ Tenant colors override design system defaults by design. The cascade ensures Car
 
 Chosen over HSL for stable hue across lightness (no purple drift in grays), perceptual uniformity (equal visual difference between steps), and wide gamut support (Display P3). Primary palette uses hue 250° with 11 steps (50–950). Neutral palette uses hue 260° (blue-gray) to avoid the purple shift common in HSL ramps.
 
-See [ADR-001: OKLCH Color Space](../Decisions/ADR-001-OKLCH-Color-Space.md) for full rationale.
+See [ADR-001: OKLCH Color Space](../../Decisions/ADR-001-OKLCH-Color-Space.md) for full rationale.
 
 ### Carbon Token Override Strategy
 
 Override Carbon `--cds-*` custom properties at runtime instead of Sass theme customization. Enables runtime switching without recompilation, works with existing Carbon components (no fork), and supports per-tenant branding via `applyTheme.ts` inline styles.
 
-See [ADR-002: Carbon Token Overrides](../Decisions/ADR-002-Carbon-Token-Overrides.md) for implementation details.
+See [ADR-002: Carbon Token Overrides](../../Decisions/ADR-002-Carbon-Token-Overrides.md) for implementation details.
 
 ### Light/Dark Mode Architecture
 
@@ -112,20 +112,20 @@ Reduced motion: `@media (prefers-reduced-motion: reduce)` zeroes animation durat
 
 Placed in `TopNavLayout.tsx` and `SideNavLayout.tsx` headers (within `HeaderGlobalBar`). Reads current theme from `document.documentElement.dataset.theme`, persists to `localStorage` key `"theme-preference"`. Uses Carbon `IconButton` with Sun/Moon icons. Prevents flash via inline `<script>` in `index.html` that restores theme before React mounts.
 
-See [ThemeToggle Component](../codes/frontend/ThemeToggle.md) for full API.
+See [ThemeToggle Component](../../codes/frontend/ThemeToggle.md) for full API.
 
 ### applyTheme
 
 Called from `main.tsx` after tenant resolution, before React mount. Sets 9 Carbon tokens (`--cds-interactive`, `--cds-focus`, `--cds-highlight`, `--cds-button-primary`, `--cds-button-primary-active`, `--cds-button-primary-hover`, `--cds-text-on-color`, `--cds-border-interactive`, `--cds-link-primary`) and injects Google Fonts `<link>` tag.
 
-See [applyTheme Module](../codes/frontend/applyTheme.md) for full API.
+See [applyTheme Module](../../codes/frontend/applyTheme.md) for full API.
 
 ## Patterns
 
-- [OKLCH Token System](../patterns/OKLCH-Token-System.md) — Perceptually uniform color space with semantic mapping to Carbon
-- [Per-Tenant Theming](../patterns/Per-Tenant-Theming.md) — Subdomain-based resolution + runtime CSS custom property injection
+- [OKLCH Token System](../../patterns/OKLCH-Token-System.md) — Perceptually uniform color space with semantic mapping to Carbon
+- [Per-Tenant Theming](../../patterns/Per-Tenant-Theming.md) — Subdomain-based resolution + runtime CSS custom property injection
 
 ## Decision Records
 
-- [ADR-001: OKLCH Color Space](../Decisions/ADR-001-OKLCH-Color-Space.md) — Why OKLCH over HSL/RGB
-- [ADR-002: Carbon Token Overrides](../Decisions/ADR-002-Carbon-Token-Overrides.md) — Runtime override strategy vs Sass customization
+- [ADR-001: OKLCH Color Space](../../Decisions/ADR-001-OKLCH-Color-Space.md) — Why OKLCH over HSL/RGB
+- [ADR-002: Carbon Token Overrides](../../Decisions/ADR-002-Carbon-Token-Overrides.md) — Runtime override strategy vs Sass customization
