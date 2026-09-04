@@ -5,4 +5,4 @@ mono-blocks project.
 
 | Entry | Description |
 |---|---|
-| [tools](tools/) | Developer tools and CLI utilities |
+| [Tools](Tools) | Developer tools and CLI utilities |

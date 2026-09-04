@@ -189,7 +189,7 @@ root.style.setProperty('--cds-heading-font-family', fontFamily);
 
 ## Related
 
-- [OKLCH Token System](../patterns/OKLCH-Token-System.md) — OKLCH palette implementation
-- [Per-Tenant Theming](../patterns/Per-Tenant-Theming.md) — Full tenant resolution flow
-- [applyTheme Module](../codes/frontend/applyTheme.md) — Runtime theme application API
-- [Design System Overview](../architecture/frontend/Design-System-Overview.md) — System boundary and data flow
+- [OKLCH Token System](OKLCH-Token-System) — OKLCH palette implementation
+- [Per-Tenant Theming](Per-Tenant-Theming) — Full tenant resolution flow
+- [applyTheme Module](applyTheme) — Runtime theme application API
+- [Design System Overview](Design-System-Overview) — System boundary and data flow

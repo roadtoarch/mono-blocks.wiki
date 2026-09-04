@@ -168,6 +168,6 @@ Use the better-colors skill (available in the project's skills directory) for co
 
 ## Related
 
-- [ADR-001: OKLCH Color Space](../Decisions/ADR-001-OKLCH-Color-Space.md) — Full rationale for OKLCH over HSL/RGB
-- [Per-Tenant Theming](Per-Tenant-Theming.md) — Runtime token overrides for tenant branding
-- [Design System Overview](../architecture/frontend/Design-System-Overview.md) — System boundary and data flow
+- [ADR-001: OKLCH Color Space](ADR-001-OKLCH-Color-Space) — Full rationale for OKLCH over HSL/RGB
+- [Per-Tenant Theming](Per-Tenant-Theming) — Runtime token overrides for tenant branding
+- [Design System Overview](Design-System-Overview) — System boundary and data flow

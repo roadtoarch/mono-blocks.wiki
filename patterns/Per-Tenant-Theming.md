@@ -242,6 +242,6 @@ Tenant colors override design system defaults by design. The cascade ensures Car
 
 ## Related
 
-- [applyTheme Module](../codes/frontend/applyTheme.md) — Full API for runtime theme application
-- [OKLCH Token System](OKLCH-Token-System.md) — Perceptually uniform color space with semantic mapping
-- [Design System Overview](../architecture/frontend/Design-System-Overview.md) — System boundary and data flow
+- [applyTheme Module](applyTheme) — Full API for runtime theme application
+- [OKLCH Token System](OKLCH-Token-System) — Perceptually uniform color space with semantic mapping
+- [Design System Overview](Design-System-Overview) — System boundary and data flow

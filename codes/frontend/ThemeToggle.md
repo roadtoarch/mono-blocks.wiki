@@ -207,6 +207,6 @@ function applyTheme(theme: Theme): void {
 
 ## Related
 
-- [Design System Overview](../../architecture/frontend/Design-System-Overview.md) — System boundary and data flow
-- [OKLCH Token System](../../patterns/OKLCH-Token-System.md) — Light/dark mode token mapping
-- [applyTheme Module](applyTheme.md) — Runtime tenant theme application
+- [Design System Overview](Design-System-Overview) — System boundary and data flow
+- [OKLCH Token System](OKLCH-Token-System) — Light/dark mode token mapping
+- [applyTheme Module](applyTheme) — Runtime tenant theme application

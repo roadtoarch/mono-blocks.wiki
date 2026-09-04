@@ -214,6 +214,6 @@ Inline styles from `applyTheme.ts` override `tokens.scss` without `!important`. 
 
 ## Related
 
-- [Per-Tenant Theming](../../patterns/Per-Tenant-Theming.md) — Full tenant resolution flow
-- [ThemeToggle Component](ThemeToggle.md) — Light/dark mode toggle
-- [Design System Overview](../../architecture/frontend/Design-System-Overview.md) — System boundary and data flow
+- [Per-Tenant Theming](Per-Tenant-Theming) — Full tenant resolution flow
+- [ThemeToggle Component](ThemeToggle) — Light/dark mode toggle
+- [Design System Overview](Design-System-Overview) — System boundary and data flow

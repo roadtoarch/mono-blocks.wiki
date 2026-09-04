@@ -126,6 +126,6 @@ hsl(250, 80%, 50%) → oklch(0.53 0.2 250)
 
 ## Related
 
-- [OKLCH Token System](../patterns/OKLCH-Token-System.md) — Implementation details and extension guide
-- [ADR-002: Carbon Token Overrides](ADR-002-Carbon-Token-Overrides.md) — How OKLCH primitives map to Carbon tokens
-- [Design System Overview](../architecture/frontend/Design-System-Overview.md) — System boundary and data flow
+- [OKLCH Token System](OKLCH-Token-System) — Implementation details and extension guide
+- [ADR-002: Carbon Token Overrides](ADR-002-Carbon-Token-Overrides) — How OKLCH primitives map to Carbon tokens
+- [Design System Overview](Design-System-Overview) — System boundary and data flow
