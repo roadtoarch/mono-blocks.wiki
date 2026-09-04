@@ -1,3 +1,9 @@
-Welcome to the mono-blocks project!
+# mono-blocks
 
-This project is both a template project for my own projects and a collection of cool things I want to explore
+Welcome to the mono-blocks project wiki. This project serves as both a template
+for future work and a collection of technical explorations.
+
+## Browse the Wiki
+
+- [Development](development/) — guides, tooling references, and workflow
+  documentation for developing against the project.
