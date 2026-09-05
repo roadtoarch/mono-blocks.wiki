@@ -2,7 +2,7 @@
 
 Python CLI script that manages tenants, roles, and users in the Keycloak `forest`
 realm. Uses PEP 723 inline script metadata with `uv run`, httpx for HTTP calls, and
-argparse for subcommand dispatch.
+typer for subcommand dispatch.
 
 ## Rationale
 
@@ -10,7 +10,7 @@ argparse for subcommand dispatch.
 - Automates tenant provisioning: client creation with login themes, `tenant_id`
   protocol mappers, and PKCE
 - Creates realm roles and users with correct `tenant_id` attributes
-- No external dependencies beyond httpx — resolved by uv at runtime from the inline
+- Dependencies (httpx, typer) are resolved by uv at runtime from the inline
   `# /// script` block
 
 ## Inputs and Interfaces
@@ -112,6 +112,31 @@ This is a three-step operation within a single httpx.Client session.
 3. `GET /admin/realms/{realm}/roles/{role}` — resolves role representation
 4. `POST /admin/realms/{realm}/users/{id}/role-mappings/realm` — assigns the role
 
+## Docs Flag
+
+Each subcommand accepts an optional `--docs <path>` flag that writes
+the new entity into the `Realm-Info.md` documentation file, keeping
+the wiki and the running realm in sync. The flag behaves differently
+per subcommand:
+
+- **`create-tenant --docs`** — appends a row to the `## Tenants`
+  table **and** creates a `### Users for <name> (Tenant <id>)`
+  heading with an empty user table, so future `create-user --docs`
+  calls append to the correct per-tenant section.
+- **`create-user --docs`** — appends the user row into the
+  `### Users for ... (Tenant <id>)` section matching the supplied
+  `--tenant-id`. Users without a tenant go under `### Users with no
+  assigned tenant`.
+- **`create-role --docs`** — appends the role row to the `## Roles`
+  table.
+
+Table headers are unchanged: `| Role Name | Role Description |`,
+`| Tenant | URL | Theme | Default |`, `| First name | Last name |
+Email | Login | Roles |`.
+
+See [Realm Information](Realm-Info) for the
+canonical documentation file that `--docs` updates.
+
 ## Usage Examples
 
 ### Create a tenant
@@ -121,11 +146,27 @@ uv run keycloak/kc-admin.py create-tenant \
   --tenant-id 3 --slug acme2 --name "ACME II" --theme acme
 ```
 
+With documentation update:
+
+```bash
+uv run keycloak/kc-admin.py create-tenant \
+  --tenant-id 3 --slug acme2 --name "ACME II" --theme acme \
+  --docs development/Realm-Info.md
+```
+
 ### Create a role
 
 ```bash
 uv run keycloak/kc-admin.py create-role \
   --name EDITOR --description "Can edit data within a tenant"
+```
+
+With documentation update:
+
+```bash
+uv run keycloak/kc-admin.py create-role \
+  --name EDITOR --description "Can edit data within a tenant" \
+  --docs development/Realm-Info.md
 ```
 
 ### Create a user
@@ -134,6 +175,15 @@ uv run keycloak/kc-admin.py create-role \
 uv run keycloak/kc-admin.py create-user \
   --username zara --email zara@example.test \
   --first Zara --last Zane --tenant-id 3 --role EDITOR
+```
+
+With documentation update:
+
+```bash
+uv run keycloak/kc-admin.py create-user \
+  --username zara --email zara@example.test \
+  --first Zara --last Zane --tenant-id 3 --role EDITOR \
+  --docs development/Realm-Info.md
 ```
 
 ### Override Keycloak URL
@@ -197,4 +247,4 @@ are realm-level, not client-scoped.
 
 ## Source Reference
 
-`keycloak/kc-admin.py` (435 lines)
+`keycloak/kc-admin.py` (646 lines)

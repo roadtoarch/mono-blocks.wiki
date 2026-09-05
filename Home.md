@@ -21,36 +21,12 @@ mono-blocks is an opinionated full-stack starter for building tenant-aware web a
 
 ## Browse the Wiki
 
-### Architecture and System
-
-| Page | Description |
-|------|-------------|
-| [Architecture Overview](Architecture-Overview) | System layers, Docker Compose topology, request flow for `GET /api/me` |
-| [Frontend Stack](Frontend-Stack) | React 19.2, Vite 8, TypeScript 6, Carbon v11, TanStack trio, Sass, React Compiler |
-| [Backend Stack](Backend-Stack) | Spring Boot 4.1, Java 21, multi-tenancy approach, JWT `tenant_id` claim |
-| [Data Model](Data-Model) | PostgreSQL 16, PostGIS 3.4, tenant-aware schema, sampler test data generation |
-| [Identity and Auth](Identity-And-Auth) | Keycloak 26.7.2, `forest` realm, JWT claims, demo users, service-account client |
-
-### Design System and Patterns
-
-| Page | Description |
-|------|-------------|
-| [Design System](Design-System) | SPAT Multi-Tenant Design System: OKLCH tokens, typography, spacing, Carbon v11 integration, per-tenant customization |
-| [Per-Tenant Branding](Per-Tenant-Branding) | Subdomain-based tenant resolution, Keycloak multi-client, dynamic OIDC, runtime CSS theming |
-| [White-Label User Management](White-Label-User-Management) | Deep white-labeling (fonts, layouts, feature flags, content) + tenant-admin self-service user management via Keycloak Admin REST API |
-
-### Development
-
-| Page | Description |
-|------|-------------|
-| [Development Setup](Development-Setup) | How to run the project locally: Docker Compose, yarn commands, prerequisites, demo users |
-| [Tenant Onboarding](Tenant-Onboarding) | Workflow for onboarding new tenants: discovery, visual identity generation, configuration, integration |
-
-### Existing Documentation
-
-- [Development](Development) — Guides, tooling references, and workflow documentation for developing against the project.
-- [Decisions](Decisions) — Architecture Decision Records documenting significant design choices, their rationale, and consequences.
+- [Decisions](Decisions) — Architecture Decision Records documenting significant design choices, their rationale, and consequences. Read these first to understand why the stack is built the way it is.
 - [Codes](Codes) — Component, module, and service documentation with public interfaces, dependencies, and constraints.
+- [Development](Development) — Guides, tooling references, and workflow documentation for developing against the project.
+- [Patterns](Patterns) — Recurring design patterns and conventions used across the mono-blocks project.
+
+The sidebar links every main collection.
 
 ## Repository Layout
 

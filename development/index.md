@@ -1,10 +1,8 @@
 # Development
 
-Guides, tooling references, and workflow documentation for developing against the
-mono-blocks project.
+Guides, tooling references, and workflow documentation for developing against the mono-blocks project.
 
-| Entry | Description |
-|---|---|
-| [Development Setup](Development-Setup) | How to run the project locally: Docker Compose, yarn commands, prerequisites, demo users |
-| [Tenant Onboarding](Tenant-Onboarding) | Workflow for onboarding new tenants: discovery, visual identity generation, configuration, integration |
-| [Tools](Tools) | Developer tools and CLI utilities |
+* [Development Setup](/development/Development-Setup.md) - How to run the project locally: Docker Compose, yarn commands, prerequisites, demo users
+* [Tenant Onboarding](/development/Tenant-Onboarding.md) - Workflow for onboarding new tenants: discovery, visual identity generation, configuration, integration
+* [Tools](/development/tools/index.md) - Developer tools and CLI utilities
+* [Realm Information](/development/Realm-Info.md) - List of realms, roles and users

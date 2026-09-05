@@ -2,35 +2,21 @@
 
 ## Architecture
 
-- [Architecture Overview](Architecture-Overview)
-- [Frontend Stack](Frontend-Stack)
-- [Backend Stack](Backend-Stack)
-- [Data Model](Data-Model)
-- [Identity and Auth](Identity-And-Auth)
-- [Design System Overview](Design-System-Overview)
+- [Architecture](Architecture)
+- [Frontend Architecture](Frontend-Architecture)
 
-## Code
+## Codes
 
-### Frontend
-
-- [Apply Theme](applyTheme)
-- [Theme Toggle](ThemeToggle)
+- [Codes](Codes)
 
 ## Patterns
 
-- [Design System](Design-System)
-- [Per-Tenant Branding](Per-Tenant-Branding)
-- [White-Label User Management](White-Label-User-Management)
-- [OKLCH Token System](OKLCH-Token-System)
-- [Per-Tenant Theming](Per-Tenant-Theming)
+- [Patterns](Patterns)
 
 ## Decisions
 
-- [Project related decisions](Decisions)
+- [Decisions](Decisions)
 
 ## Development
 
-- [Development Setup](Development-Setup)
-- [Tenant Onboarding](Tenant-Onboarding)
-- [Export Realm](export-realm)
-- [Keycloak Admin](kc-admin)
+- [Development](Development)
