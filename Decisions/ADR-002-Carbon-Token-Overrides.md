@@ -1,3 +1,10 @@
+---
+type: ADR
+title: 'ADR-002: Carbon Token Overrides'
+description: Runtime CSS custom property overrides instead of Sass theme customization for per-tenant branding
+last_updated: '2026-09-04'
+---
+
 # ADR-002: Carbon Token Overrides
 
 ## Status

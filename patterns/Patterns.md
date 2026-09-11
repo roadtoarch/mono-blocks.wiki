@@ -9,3 +9,6 @@ Recurring solutions and conventions found across the mono-blocks codebase. Each 
 | [White-Label User Management](White-Label-User-Management) | Deep white-labeling + tenant-admin self-service user management via Keycloak Admin REST API |
 | [OKLCH Token System](OKLCH-Token-System) | Perceptually uniform color space with semantic mapping to Carbon v11 `--cds-*` tokens |
 | [Per-Tenant Theming](Per-Tenant-Theming) | Subdomain-based tenant resolution + runtime CSS custom property injection for multi-tenant branding |
+| [Middleware Authoring Guide](Middleware-Authoring-Guide) | How to write, register, and test custom middlewares for the API Connection Layer pipeline |
+| [Resource Pattern Guide](Resource-Pattern-Guide) | How to create typed Resource classes, wire them into TanStack Query hooks, and handle 204 responses |
+| [New API Entry Guide](New-API-Entry-Guide) | Step-by-step guide for wiring new backend entities into the frontend: types, Resource, hooks, re-exports, components |

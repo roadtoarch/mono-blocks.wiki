@@ -1,3 +1,10 @@
+---
+type: Reference
+title: Keycloak Admin CLI
+description: Python CLI for managing tenants, roles, and users in the Keycloak forest realm
+last_updated: '2026-09-04'
+---
+
 # Keycloak Admin CLI (kc-admin)
 
 Python CLI script that manages tenants, roles, and users in the Keycloak `forest`

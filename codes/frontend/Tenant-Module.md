@@ -1,3 +1,10 @@
+---
+type: Code
+title: Tenant Module
+description: Multi-tenant resolution, React context propagation, and per-tenant feature flags
+last_updated: '2026-09-04'
+---
+
 # Tenant Module
 
 Multi-tenant resolution, React context propagation, and per-tenant feature flags for the frontend SPA. The module resolves which tenant is active from the URL subdomain, fetches configuration from a static manifest, propagates it through React context, and exposes typed hooks for components and feature gates.

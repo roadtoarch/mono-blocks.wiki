@@ -1,3 +1,10 @@
+---
+type: Pattern
+title: Design System
+description: SPAT Multi-Tenant Design System with OKLCH tokens, typography, spacing, Carbon v11 integration
+last_updated: '2026-09-04'
+---
+
 # Design System
 
 The SPAT Multi-Tenant Design System provides a flexible, per-tenant theming layer on top of IBM Carbon v11. It supports runtime light/dark mode switching, per-tenant brand colors, curated typography, and semantic layout variants. All color tokens use OKLCH for perceptual uniformity and stable hue across lightness levels.

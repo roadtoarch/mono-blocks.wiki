@@ -1,3 +1,10 @@
+---
+type: Code
+title: applyTheme Module
+description: Runtime tenant theme application that sets Carbon v11 custom properties and injects Google Fonts
+last_updated: '2026-09-04'
+---
+
 # applyTheme Module
 
 Runtime tenant theme application. Sets Carbon v11 `--cds-*` custom properties and injects Google Fonts `<link>` tags based on tenant configuration. Called from `main.tsx` after tenant resolution, before React mount.

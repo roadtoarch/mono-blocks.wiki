@@ -1,3 +1,10 @@
+---
+type: Architecture
+title: Architecture Overview
+description: System layers, Docker Compose topology, and end-to-end request flow
+last_updated: '2026-09-04'
+---
+
 # Architecture Overview
 
 mono-blocks follows a four-layer architecture: Browser, Identity, API, and Data. Each layer runs as a separate process, connected through well-defined protocols (OIDC/OAuth2, HTTP/REST, JDBC). This page describes how the layers connect, the Docker Compose topology, and the end-to-end request flow.

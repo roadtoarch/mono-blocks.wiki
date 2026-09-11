@@ -1,3 +1,10 @@
+---
+type: Architecture
+title: Frontend Stack
+description: React 19.2, Vite 8, TypeScript 6, Carbon v11, TanStack trio, Sass, React Compiler
+last_updated: '2026-09-04'
+---
+
 # Frontend Stack
 
 The mono-blocks frontend is a React 19.2 single-page application built with Vite 8 and TypeScript 6. It uses IBM Carbon v11 (via `@bcgov-nr/nr-theme`) as its component library, TanStack libraries for data fetching and routing, and Sass for styling. The frontend handles OIDC authentication with Keycloak and carries a `tenant_id` claim through every API request.

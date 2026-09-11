@@ -1,3 +1,10 @@
+---
+type: Guide
+title: Realm Information
+description: Keycloak forest realm roles, tenants, and seeded users for local development
+last_updated: '2026-09-04'
+---
+
 # Realm Information
 
 The `forest` realm is the shared Keycloak identity space behind every local

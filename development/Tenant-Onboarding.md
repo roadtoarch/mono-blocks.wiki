@@ -1,3 +1,10 @@
+---
+type: Guide
+title: Tenant Onboarding
+description: Workflow for onboarding new tenants into the SPAT platform
+last_updated: '2026-09-04'
+---
+
 # Tenant Onboarding
 
 This page documents the workflow for onboarding new tenants into the SPAT platform. The workflow covers discovery, visual identity generation (OKLCH colors, typography selection), tenant configuration JSON, integration steps, and verification. The source prompt is at `docs/new-tenant-prompt.md`.

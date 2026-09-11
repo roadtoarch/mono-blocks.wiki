@@ -1,3 +1,10 @@
+---
+type: Pattern
+title: White-Label User Management
+description: Deep white-labeling and tenant-admin self-service user management via Keycloak Admin REST API
+last_updated: '2026-09-04'
+---
+
 # White-Label User Management
 
 This page documents the solution for extending per-tenant identity with deep white-labeling (fonts, layouts, feature flags, content) and tenant-admin self-service user management via the Keycloak Admin REST API. The solution brief is at `docs/solution-white-label-user-management.md`.

@@ -1,3 +1,10 @@
+---
+type: Architecture
+title: Identity and Auth
+description: Keycloak 26.7.2, forest realm, JWT claims, demo users, service-account client
+last_updated: '2026-09-04'
+---
+
 # Identity and Auth
 
 mono-blocks uses Keycloak 26.7.2 as its identity provider. Keycloak runs in a Docker container, auto-imports a `forest` realm from `keycloak/import/`, and issues JWTs with a `tenant_id` custom claim. The backend validates these JWTs as a Spring Security resource server.

@@ -7,3 +7,6 @@ Recurring design patterns and conventions used across the mono-blocks project.
 * [White-Label User Management](/patterns/White-Label-User-Management.md) - Deep white-labeling + tenant-admin self-service user management via Keycloak Admin REST API
 * [OKLCH Token System](/patterns/OKLCH-Token-System.md) - Perceptually uniform color space with semantic mapping to Carbon v11 `--cds-*` tokens
 * [Per-Tenant Theming](/patterns/Per-Tenant-Theming.md) - Subdomain-based tenant resolution + runtime CSS custom property injection for multi-tenant branding
+* [Middleware Authoring Guide](/patterns/Middleware-Authoring-Guide.md) - How to write, register, and test custom middlewares for the API Connection Layer pipeline
+* [Resource Pattern Guide](/patterns/Resource-Pattern-Guide.md) - How to create typed Resource classes, wire them into TanStack Query hooks, and handle 204 responses
+* [New API Entry Guide](/patterns/New-API-Entry-Guide.md) - Step-by-step guide for wiring new backend entities into the frontend: types, Resource, hooks, re-exports, components

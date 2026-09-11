@@ -1,3 +1,10 @@
+---
+type: Architecture
+title: Backend Stack
+description: Spring Boot 4.1, Java 21, multi-tenancy approach, JWT tenant_id claim
+last_updated: '2026-09-04'
+---
+
 # Backend Stack
 
 The mono-blocks backend is a Spring Boot 4.1 application running on Java 21. It serves as the API and security boundary, validating JWTs issued by Keycloak and enforcing multi-tenancy through a `tenant_id` claim carried in every request.

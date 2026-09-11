@@ -1,3 +1,10 @@
+---
+type: Pattern
+title: Per-Tenant Theming
+description: Subdomain-based tenant resolution and runtime CSS custom property injection for multi-tenant branding
+last_updated: '2026-09-04'
+---
+
 # Per-Tenant Theming
 
 ## Problem

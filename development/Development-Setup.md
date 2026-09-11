@@ -1,3 +1,10 @@
+---
+type: Guide
+title: Development Setup
+description: How to run the mono-blocks project locally with Docker Compose, prerequisites, and demo users
+last_updated: '2026-09-04'
+---
+
 # Development Setup
 
 This page covers how to run the mono-blocks project locally, including prerequisites, Docker Compose infrastructure, frontend and backend startup, and the demo users available for testing.

@@ -1,3 +1,10 @@
+---
+type: Reference
+title: Keycloak Realm Export Script
+description: Bash script that exports the Keycloak forest realm to a JSON file
+last_updated: '2026-09-04'
+---
+
 # Keycloak Realm Export Script
 
 Bash script that exports the Keycloak `forest` realm to a JSON file. Stops Keycloak, runs the Keycloak export subcommand inside a one-shot container, restarts the service, then copies the export out of the Docker named volume onto the host filesystem.

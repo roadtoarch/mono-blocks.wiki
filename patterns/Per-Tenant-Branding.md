@@ -1,3 +1,10 @@
+---
+type: Pattern
+title: Per-Tenant Branding
+description: Subdomain-based tenant resolution, Keycloak multi-client, dynamic OIDC, runtime CSS theming
+last_updated: '2026-09-04'
+---
+
 # Per-Tenant Branding
 
 This page documents the solution for end-to-end per-tenant identity: Keycloak login pages, frontend subdomain routing, runtime theming, and backend tenant validation. The solution brief is at `docs/solution-per-tenant-branding.md`.

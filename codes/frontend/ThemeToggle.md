@@ -1,3 +1,10 @@
+---
+type: Code
+title: ThemeToggle Component
+description: Light/dark mode toggle using React 19 useSyncExternalStore, Carbon IconButton, and localStorage
+last_updated: '2026-09-04'
+---
+
 # ThemeToggle Component
 
 Toggle button that switches between light and dark colour modes. Reads current theme from `document.documentElement.dataset.theme`, persists to `localStorage`, and uses Carbon's `IconButton` with Sun/Moon icons.

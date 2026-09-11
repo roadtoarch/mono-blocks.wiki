@@ -1,3 +1,10 @@
+---
+type: Pattern
+title: OKLCH Token System
+description: Perceptually uniform color space with semantic mapping to Carbon v11 custom properties
+last_updated: '2026-09-04'
+---
+
 # OKLCH Token System
 
 ## Problem

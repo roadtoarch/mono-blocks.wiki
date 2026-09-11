@@ -1,3 +1,10 @@
+---
+type: Architecture
+title: Design System Overview
+description: System boundary, data flow, key decisions, and file inventory for the OKLCH-based design system
+last_updated: '2026-09-04'
+---
+
 # SPAT Design System Overview
 
 The SPAT frontend implements a multi-tenant design system built on Carbon v11 with OKLCH color tokens, runtime theme switching, and per-tenant branding. This page documents the system boundary, data flow, key architectural decisions, and file inventory.

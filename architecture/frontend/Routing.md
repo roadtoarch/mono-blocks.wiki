@@ -1,3 +1,10 @@
+---
+type: Architecture
+title: Routing Architecture
+description: File-based route tree, auth guard layout, post-login redirect flow, session storage helpers
+last_updated: '2026-09-04'
+---
+
 # Routing Architecture
 
 File-based routing powered by [TanStack Router](https://tanstack.com/router) v1.x with auto-generated route tree. All routes live under `src/routes/` — each file (or directory with index files) maps to a URL path.

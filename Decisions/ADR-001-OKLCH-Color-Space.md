@@ -1,3 +1,10 @@
+---
+type: ADR
+title: 'ADR-001: OKLCH Color Space'
+description: Chose OKLCH over HSL/RGB for perceptual uniformity, stable hue, and wide gamut support
+last_updated: '2026-09-04'
+---
+
 # ADR-001: OKLCH Color Space
 
 ## Status
