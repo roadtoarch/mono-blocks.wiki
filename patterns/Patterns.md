@@ -10,5 +10,6 @@ Recurring solutions and conventions found across the mono-blocks codebase. Each 
 | [OKLCH Token System](OKLCH-Token-System) | Perceptually uniform color space with semantic mapping to Carbon v11 `--cds-*` tokens |
 | [Per-Tenant Theming](Per-Tenant-Theming) | Subdomain-based tenant resolution + runtime CSS custom property injection for multi-tenant branding |
 | [Middleware Authoring Guide](Middleware-Authoring-Guide) | How to write, register, and test custom middlewares for the API Connection Layer pipeline |
-| [Resource Pattern Guide](Resource-Pattern-Guide) | How to create typed Resource classes, wire them into TanStack Query hooks, and handle 204 responses |
-| [New API Entry Guide](New-API-Entry-Guide) | Step-by-step guide for wiring new backend entities into the frontend: types, Resource, hooks, re-exports, components |
+| [Resource Pattern Guide](Resource-Pattern-Guide) | How to create typed Resource classes, extend CrudResource for CRUD entities, and handle 204 responses |
+| [New API Entry Guide](New-API-Entry-Guide) | Step-by-step guide for wiring new backend entities into the frontend: schema, Resource, factory, hooks |
+| [API Connection Layer](API-Connection-Layer) | Full architecture of the Koa-style middleware pipeline, Resource pattern, mock transport, and transport resolver |

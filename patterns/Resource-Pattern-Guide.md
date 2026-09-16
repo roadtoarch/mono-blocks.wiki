@@ -1,8 +1,8 @@
 ---
 type: Pattern
 title: Resource Pattern Guide
-description: How to create typed Resource classes, wire them into TanStack Query hooks, and handle 204 responses
-last_updated: '2026-09-11'
+description: How to create typed Resource classes, extend CrudResource for CRUD entities, and handle 204 responses
+last_updated: '2026-09-15'
 ---
 
 # Pattern: Resource Pattern Guide
@@ -11,20 +11,24 @@ last_updated: '2026-09-11'
 > **Domain:** HTTP / API Connection Layer
 > **Applies to:** TypeScript, `frontend/src/api/`
 > **Enforced by:** Code review
-> **Last updated:** 2026-09-11
+> **Last updated:** 2026-09-15
 > **Status:** Current
 
 ## Overview
 
-`Resource<T>` is a base class that wraps a `Transport` function with typed convenience methods for common HTTP patterns (GET, POST, PATCH, DELETE). Concrete resources extend it, set a `basePath`, and add entity-specific methods with accurate type signatures.
+`Resource<T>` is a base class that wraps a `Transport` function with typed convenience methods for common HTTP patterns (GET, POST, PATCH, DELETE). `CrudResource<T>` extends it with full CRUD operations (`list`, `get`, `create`, `update`, `remove`, `related`, `checkUnique`). Concrete resources extend one of these, set a `basePath`, and add entity-specific methods with accurate type signatures.
 
 ## Purpose
 
-Each backend entity (users, tenants, invites) needs a consistent way to call the API pipeline without repeating URL construction, header setup, and 204 handling. The Resource base class provides that consistency, ensuring every request flows through the middleware pipeline while keeping resource methods type-safe and framework-agnostic.
+Each backend entity needs a consistent way to call the API pipeline without repeating URL construction, header setup, and 204 handling. The Resource base class provides that consistency, ensuring every request flows through the middleware pipeline while keeping resource methods type-safe and framework-agnostic.
+
+`CrudResource<T>` goes further — for the common case of schema-driven CRUD entities, it provides all 7 standard operations in one class, eliminating boilerplate per entity type.
 
 Without this pattern, every hook or service would construct URLs by hand, set `Content-Type` inline, and handle 204 responses ad hoc — leading to divergent patterns and missed edge cases.
 
 ## Structure
+
+### Resource<T> — Base Class
 
 ```typescript
 class Resource<T> {
@@ -49,9 +53,86 @@ Key design decisions:
 - `request()` builds the full `RequestContext` with `Content-Type: application/json`
 - `patch` and `del` return `undefined` when the server responds with 204 No Content
 
+### CrudResource<T> — CRUD Extension
+
+```typescript
+class CrudResource<T extends EntityRecord> extends Resource<T> {
+  constructor(basePath: string, transport: Transport);
+
+  list(opts?: ListOptions): Promise<ListResponse>;
+  get(id: string, config?: Partial<RequestConfig>): Promise<T>;
+  create(values: Partial<T>): Promise<T>;
+  update(id: string, values: Partial<T>): Promise<T>;
+  remove(id: string): Promise<DeleteResponse>;
+  related(id: string): Promise<RelatedResult>;
+  checkUnique(key: string, value: string, excludeId?: string): Promise<UniqueCheckResponse>;
+}
+```
+
+REST mapping:
+
+| Method | HTTP | URL pattern |
+|--------|------|-------------|
+| `list(opts)` | `GET` | `/api/{collection}?page=&size=&q=&...` |
+| `get(id)` | `GET` | `/api/{collection}/{id}` |
+| `create(values)` | `POST` | `/api/{collection}` |
+| `update(id, values)` | `PATCH` | `/api/{collection}/{id}` |
+| `remove(id)` | `DELETE` | `/api/{collection}/{id}` |
+| `related(id)` | `GET` | `/api/{collection}/{id}/related` |
+| `checkUnique(key, value)` | `GET` | `/api/{collection}/check-unique?key=&value=` |
+
+**Important:** All CrudResource methods call `this.request()` directly — never `this.get()`/`this.post()` from a subclass, as they cause infinite recursion due to method shadowing.
+
 ## Canonical Example
 
-Source: `frontend/src/api/resources/user-resource.ts`
+### CRUD Entity Resource (most common)
+
+Source: `frontend/src/api/resources/entity-resources.ts`
+
+```typescript
+import { CrudResource } from './crud-resource';
+import type { EntityRecord } from '@/schema/types';
+import type { Transport } from '@/http/types';
+
+export class CustomerResource extends CrudResource<EntityRecord> {
+  constructor(transport: Transport) {
+    super('/api/customers', transport);
+  }
+}
+
+export class SiteResource extends CrudResource<EntityRecord> {
+  constructor(transport: Transport) {
+    super('/api/sites', transport);
+  }
+}
+
+export class EquipmentResource extends CrudResource<EntityRecord> {
+  constructor(transport: Transport) {
+    super('/api/equipment', transport);
+  }
+}
+
+export class TechnicianResource extends CrudResource<EntityRecord> {
+  constructor(transport: Transport) {
+    super('/api/technicians', transport);
+  }
+}
+
+export class WorkOrderResource extends CrudResource<EntityRecord> {
+  constructor(transport: Transport) {
+    super('/api/work-orders', transport);
+  }
+}
+```
+
+Each resource:
+1. Extends `CrudResource<EntityRecord>`, which extends `Resource<EntityRecord>`
+2. Sets `basePath` to the REST collection path (e.g. `/api/customers`)
+3. Inherits all 7 CRUD methods (`list`, `get`, `create`, `update`, `remove`, `related`, `checkUnique`)
+
+### Custom Resource (non-CRUD endpoints)
+
+For entities with endpoints beyond standard CRUD, extend `Resource<T>` and add typed methods:
 
 ```typescript
 import type { Transport } from '@/http/types';
@@ -60,26 +141,9 @@ import { Resource } from '@/http/resource';
 export interface UserSummary {
   readonly id: string;
   readonly username: string;
-  readonly firstName: string | null;
-  readonly lastName: string | null;
   readonly email: string | null;
   readonly enabled: boolean;
   readonly roles: readonly string[];
-}
-
-export interface UsersPageResponse {
-  readonly content: readonly UserSummary[];
-  readonly totalElements: number;
-  readonly totalPages: number;
-  readonly number: number;
-  readonly size: number;
-}
-
-export interface InviteUserRequest {
-  readonly email: string;
-  readonly firstName: string;
-  readonly lastName: string;
-  readonly role: string;
 }
 
 export class UserResource extends Resource<UserSummary> {
@@ -88,64 +152,55 @@ export class UserResource extends Resource<UserSummary> {
   }
 
   readonly list = (page: number, size: number, signal?: AbortSignal): Promise<UsersPageResponse> => {
-    return this.get<UsersPageResponse>('', {
+    return this.request<UsersPageResponse>('GET', '', {
       params: { page, size },
       signal,
-    });
+    }).then(res => res.data);
   };
 
   readonly invite = (request: InviteUserRequest): Promise<string> => {
-    return this.post<string>('/invite', request);
+    return this.request<string>('POST', '/invite', { data: request })
+      .then(res => res.data);
   };
 
   readonly updateStatus = async (userId: string, enabled: boolean): Promise<void> => {
-    await this.patch(`/${encodeURIComponent(userId)}/status`, { enabled });
+    const res = await this.request('PATCH', `/${encodeURIComponent(userId)}/status`, { data: { enabled } });
+    if (res.status === 204) return;
   };
 
   readonly updateRoles = async (userId: string, roles: string[]): Promise<void> => {
-    await this.patch(`/${encodeURIComponent(userId)}/roles`, { roles });
+    const res = await this.request('PATCH', `/${encodeURIComponent(userId)}/roles`, { data: { roles } });
+    if (res.status === 204) return;
   };
 }
 ```
 
-This resource:
-
-1. Extends `Resource<UserSummary>`, setting `basePath` to `/api/users`
-2. Uses `get<UsersPageResponse>` with query params for the paginated list
-3. Uses `post<string>` for the invite endpoint, which returns a user ID
-4. Uses `patch` for status and role updates, which return 204 (so the methods return `void`)
-
-### Simpler Example: MeResource
-
-Source: `frontend/src/api/resources/me-resource.ts`
-
-```typescript
-import type { Transport } from '@/http/types';
-import { Resource } from '@/http/resource';
-
-export interface MeResponse {
-  readonly tenant_id: string;
-}
-
-export class MeResource extends Resource<MeResponse> {
-  constructor(transport: Transport) {
-    super('/api/me', transport);
-  }
-
-  readonly me = (signal?: AbortSignal): Promise<MeResponse> => {
-    return this.get<MeResponse>('', { signal });
-  };
-}
-```
+**Critical:** Always call `this.request()` directly in custom methods — never `this.get()`/`this.post()` from a subclass, as method shadowing causes infinite recursion.
 
 ## Anti-Pattern (What to Avoid)
+
+### Calling this.get() from a subclass
+
+```typescript
+// ❌ Infinite recursion — CrudResource.get(id) shadows Resource.get(path)
+export class CustomerResource extends CrudResource<EntityRecord> {
+  readonly list = (opts?: ListOptions) => {
+    return this.get<ListResponse>('', { params: opts }); // ← infinite recursion
+  };
+}
+```
+
+**Why this is wrong:** When a subclass overrides a base class method (e.g. `CrudResource.get(id)` shadows `Resource.get(path)`), calling `this.get()` from the subclass hits the subclass's own method, causing infinite recursion. Always call `this.request()` directly.
 
 ### Constructing URLs outside the Resource
 
 ```typescript
 // ❌ Bypasses basePath convention and Content-Type header
+import { getTransport } from '@/api/transport-resolver';
+
 const fetchUsers = async (page: number) => {
-  const res = await request({
+  const transport = getTransport();
+  const res = await transport({
     config: {
       url: `/api/users?page=${page}&size=20`,
       method: 'GET',
@@ -164,8 +219,8 @@ const fetchUsers = async (page: number) => {
 ```typescript
 // ❌ Assumes every PATCH returns a body
 const updateStatus = async (userId: string, enabled: boolean) => {
-  const result = await this.patch(`/users/${userId}/status`, { enabled });
-  return result; // result is undefined when server returns 204
+  const res = await this.request('PATCH', `/${userId}/status`, { data: { enabled } });
+  return res.data; // res.data is undefined when server returns 204
 };
 ```
 
@@ -173,13 +228,35 @@ const updateStatus = async (userId: string, enabled: boolean) => {
 
 ## How to Create a New Resource
 
-1. **Create the resource file** in `frontend/src/api/resources/`:
+1. **For CRUD entities** — extend `CrudResource<T>` in `entity-resources.ts`:
+
+   ```typescript
+   import { CrudResource } from './crud-resource';
+   import type { EntityRecord } from '@/schema/types';
+   import type { Transport } from '@/http/types';
+
+   export class InvoiceResource extends CrudResource<EntityRecord> {
+     constructor(transport: Transport) {
+       super('/api/invoices', transport);
+     }
+   }
+   ```
+
+   Then register it in `entity-resource-factory.ts`:
+   
+   ```typescript
+   const BASE_PATHS: Record<string, string> = {
+     // ...existing entries...
+     invoice: '/api/invoices',
+   };
+   ```
+
+2. **For custom endpoints** — extend `Resource<T>` and add typed methods:
 
    ```typescript
    import type { Transport } from '@/http/types';
    import { Resource } from '@/http/resource';
 
-   // Define response types
    export interface ThingResponse {
      readonly id: string;
      readonly name: string;
@@ -191,59 +268,51 @@ const updateStatus = async (userId: string, enabled: boolean) => {
      }
 
      readonly list = (signal?: AbortSignal): Promise<ThingResponse[]> => {
-       return this.get<ThingResponse[]>('', { signal });
+       return this.request<ThingResponse[]>('GET', '', { signal }).then(res => res.data);
      };
 
      readonly create = (data: Omit<ThingResponse, 'id'>): Promise<ThingResponse> => {
-       return this.post<ThingResponse>('', data);
+       return this.request<ThingResponse>('POST', '', { data }).then(res => res.data);
      };
    }
    ```
 
-2. **Instantiate as a module singleton** and wire into hooks in `frontend/src/api/`:
+3. **Wire into hooks** using `getEntityResource(type)` (CRUD) or module singleton (custom):
 
    ```typescript
-   import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-   import { ThingResource } from './resources/thing-resource';
-   import { request } from '@/http/api-client';
+   // CRUD factory pattern
+   import { getEntityResource } from '@/api/resources/entity-resource-factory';
 
-   export type { ThingResponse } from './resources/thing-resource';
-
-   const thingResource = new ThingResource(request);
-
-   export const useThingsQuery = (accessToken: string | undefined) => {
+   export const useInvoicesQuery = () => {
      return useQuery({
-       queryKey: ['things', accessToken],
-       enabled: accessToken !== undefined,
+       queryKey: ['list', 'invoice'],
+       queryFn: ({ signal }) => getEntityResource('invoice').list({ signal }),
+     });
+   };
+
+   // Custom singleton pattern
+   import { getTransport } from '@/api/transport-resolver';
+   const thingResource = new ThingResource(getTransport());
+
+   export const useThingsQuery = () => {
+     return useQuery({
+       queryKey: ['things'],
        queryFn: ({ signal }) => thingResource.list(signal),
      });
    };
-
-   export const useCreateThingMutation = () => {
-     const queryClient = useQueryClient();
-     return useMutation({
-       mutationFn: (data: Omit<import('./resources/thing-resource').ThingResponse, 'id'>) =>
-         thingResource.create(data),
-       onSuccess: () => {
-         void queryClient.invalidateQueries({ queryKey: ['things'] });
-       },
-     });
-   };
    ```
-
-3. **Re-export types** from the hook file for backward compatibility.
 
 ## Path Appending Rules
 
 The `request` method builds the full URL as `basePath + path`:
 
 ```typescript
-// basePath = '/api/users'
+// basePath = '/api/customers'
 
-this.get('')              // → /api/users
-this.get('/invite')       // → /api/users/invite
-this.get(`/${userId}`)    // → /api/users/{userId}
-this.patch(`/${userId}/status`, { enabled })  // → /api/users/{userId}/status
+this.request('GET', '')              // → /api/customers
+this.request('GET', '/check-unique') // → /api/customers/check-unique
+this.request('GET', `/${id}`)        // → /api/customers/{id}
+this.request('PATCH', `/${id}`, { data: values })  // → /api/customers/{id}
 ```
 
 Always start `path` with `/` (or pass `''` for the base). The `basePath` does not include a trailing slash, and the `path` should not include a leading slash duplication.
@@ -251,12 +320,12 @@ Always start `path` with `/` (or pass `''` for the base). The `basePath` does no
 Use `encodeURIComponent()` for dynamic segments to handle special characters in IDs:
 
 ```typescript
-this.get(`/${encodeURIComponent(userId)}`)
+this.request('GET', `/${encodeURIComponent(userId)}`)
 ```
 
 ## 204 No Content Handling
 
-`patch` and `del` check for HTTP 204 and return `undefined`:
+`patch` and `del` in `Resource<T>` check for HTTP 204 and return `undefined`:
 
 ```typescript
 protected async patch<R = T>(path = '', data?: unknown, config?: Partial<RequestConfig>): Promise<R | undefined> {
@@ -266,15 +335,48 @@ protected async patch<R = T>(path = '', data?: unknown, config?: Partial<Request
 }
 ```
 
+`CrudResource` methods handle 204 internally:
+
+```typescript
+async update(id: string, values: Partial<T>): Promise<T> {
+  const res = await this.request<T>('PATCH', id, { data: values });
+  if (res.status === 204) return undefined as T;
+  return res.data;
+}
+```
+
 When an endpoint is known to return 204, type the method as returning `Promise<void>`:
 
 ```typescript
 readonly updateStatus = async (userId: string, enabled: boolean): Promise<void> => {
-  await this.patch(`/${encodeURIComponent(userId)}/status`, { enabled });
+  const res = await this.request('PATCH', `/${encodeURIComponent(userId)}/status`, { data: { enabled } });
+  if (res.status === 204) return;
 };
 ```
 
 `get` and `post` do not handle 204 — they always return `res.data`. If an endpoint might return 204 on GET or POST, call `request()` directly and check `res.status`.
+
+## Entity Resource Factory
+
+For CRUD entities, the `getEntityResource(type)` factory provides cached resource instances:
+
+```typescript
+import { getEntityResource } from '@/api/resources/entity-resource-factory';
+
+// Returns a cached CrudResource<EntityRecord> for the given entity type
+const resource = getEntityResource('customer');
+await resource.list({ page: 0, size: 20 });
+```
+
+The factory caches resources by type. If the transport changes (e.g. swapping from mock to real backend), call `clearResourceCache()` to invalidate cached resources:
+
+```typescript
+import { clearResourceCache } from '@/api/resources/entity-resource-factory';
+import { setTransport } from '@/api/transport-resolver';
+
+setTransport(realTransport);
+clearResourceCache();
+```
 
 ## Wiring into TanStack Query
 
@@ -282,39 +384,44 @@ Resources are **framework-agnostic** — they have no React imports. The wiring 
 
 | Layer | File | Owns |
 | ------- | ------ | ------ |
-| Resource | `api/resources/*-resource.ts` | API methods, request/response types |
-| Hooks | `api/*.ts` | TanStack Query `queryFn`/`mutationFn`, cache invalidation, `enabled` gates |
-| Component | `features/*/components/` | `useQuery`/`useMutation` calls, UI rendering |
+| Resource | `api/resources/*` | API methods, request/response types |
+| Factory | `api/resources/entity-resource-factory.ts` | Cached CRUD resource lookup by entity type |
+| Transport | `api/transport-resolver.ts` | Which transport the app uses (mock or real) |
+| Hooks | `hooks/` | TanStack Query `queryFn`/`mutationFn`, cache invalidation |
 
-The hook file creates the resource as a **module-level singleton**:
-
-```typescript
-const meResource = new MeResource(request);
-```
-
-This ensures one instance per backend per module, avoiding redundant construction while keeping the resource itself stateless.
-
-The `enabled` gate prevents queries from firing before the user is authenticated:
+For CRUD entities, hooks use the factory:
 
 ```typescript
-export const useMeQuery = (accessToken: string | undefined) => {
+import { getEntityResource } from '@/api/resources/entity-resource-factory';
+
+export const useEntityList = (type: EntityType, opts?: ListOptions) => {
   return useQuery({
-    queryKey: ['me', accessToken],
-    enabled: accessToken !== undefined,
-    queryFn: ({ signal }) => meResource.me(signal),
+    queryKey: ['list', type, opts?.page, opts?.size],
+    queryFn: ({ signal }) => getEntityResource(type).list({ ...opts, signal }),
   });
 };
 ```
 
+For custom resources, the hook file creates the resource as a **module-level singleton** using `getTransport()`:
+
+```typescript
+import { getTransport } from '@/api/transport-resolver';
+const userResource = new UserResource(getTransport());
+```
+
+This ensures one instance per module, avoiding redundant construction while keeping the resource itself stateless. When the transport is swapped via `setTransport()`, the singleton still references the old transport — call `clearResourceCache()` and re-create singletons.
+
 Mutations invalidate the relevant query cache on success:
 
 ```typescript
-export const useInviteUserMutation = (_accessToken: string) => {
+export const useDeleteEntity = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (request: InviteUserRequest) => userResource.invite(request),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['users'] });
+    mutationFn: ({ type, id }: { type: EntityType; id: string }) =>
+      getEntityResource(type).remove(id),
+    onSuccess: (_data, { type }) => {
+      void queryClient.invalidateQueries({ queryKey: ['list', type] });
+      void queryClient.invalidateQueries({ queryKey: ['detail', type] });
     },
   });
 };
@@ -322,15 +429,16 @@ export const useInviteUserMutation = (_accessToken: string) => {
 
 ## When to Apply
 
-- An API endpoint family shares a common base path (e.g. `/api/users`, `/api/tenants`)
+- An API endpoint family shares a common base path (e.g. `/api/customers`, `/api/users`)
 - Multiple methods operate on the same entity type
 - The endpoint needs typed request/response contracts
 - The hook layer should be separated from the HTTP details
+- CRUD operations follow standard REST patterns (use `CrudResource<T>`)
 
 ## When NOT to Apply
 
-- A single one-off request — use the `request` function directly instead of creating a resource class
-- The endpoint does not follow REST conventions — call `request()` or `transport()` with a custom config
+- A single one-off request — use `getTransport()` directly instead of creating a resource class
+- The endpoint does not follow REST conventions — call `getTransport()` or `transport()` with a custom config
 - The endpoint requires a different `Content-Type` (e.g. multipart form) — override the header in the method's `config` argument
 
 ## Escape Hatch
@@ -339,19 +447,21 @@ If a resource method needs to bypass the default `Content-Type: application/json
 
 ```typescript
 readonly uploadAvatar = (file: File): Promise<AvatarResponse> => {
-  return this.post<AvatarResponse>('/avatar', file, {
+  return this.request<AvatarResponse>('POST', '/avatar', {
+    data: file,
     headers: { 'Content-Type': 'multipart/form-data' },
-  });
+  }).then(res => res.data);
 };
 ```
 
-For methods that need access to the full `ResponseContext` (e.g. to read a `Location` header), call `request()` directly instead of a convenience method.
+For methods that need access to the full `ResponseContext` (e.g. to read a `Location` header), call `this.request()` and work with the returned `ResponseContext` directly instead of unwrapping `.data`.
 
 ## Detection
 
 In code review, look for:
 
-- Direct `axios` imports or `request()` calls in hook files — these should go through a Resource
+- Direct `axios` imports or `getTransport()` calls in hook files — these should go through a Resource
+- Subclass methods calling `this.get()` / `this.post()` — causes infinite recursion, use `this.request()` instead
 - Resources that import React or TanStack Query — resources are framework-agnostic
 - Missing `encodeURIComponent()` on dynamic URL segments — unescaped IDs cause routing errors
 - `patch`/`del` return types that ignore the `undefined` case for 204 endpoints
@@ -359,12 +469,14 @@ In code review, look for:
 ## Related Patterns
 
 - [Middleware-Authoring-Guide](Middleware-Authoring-Guide) — how middlewares intercept requests before they reach the transport
+- [New-API-Entry-Guide](New-API-Entry-Guide) — step-by-step procedure for wiring new backend entities
 - [API-Connection-Layer](API-Connection-Layer) — full architecture overview of the pipeline
 
 ## See Also
 
 - `frontend/src/http/resource.ts` — `Resource<T>` base class source
-- `frontend/src/api/resources/me-resource.ts` — simplest concrete resource example
-- `frontend/src/api/resources/user-resource.ts` — full-featured resource with GET, POST, PATCH
-- `frontend/src/api/me.ts` — hook wiring for a read-only resource
-- `frontend/src/api/users.ts` — hook wiring for a resource with queries and mutations
+- `frontend/src/api/resources/crud-resource.ts` — `CrudResource<T>` with 7 CRUD methods
+- `frontend/src/api/resources/entity-resources.ts` — concrete entity resource classes
+- `frontend/src/api/resources/entity-resource-factory.ts` — cached factory for CRUD resources
+- `frontend/src/api/mock-transport.ts` — mock transport that routes URLs to mockDb
+- `frontend/src/hooks/useEntityList.ts` — TanStack Query hooks using the factory pattern

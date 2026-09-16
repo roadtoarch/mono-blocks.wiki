@@ -8,5 +8,6 @@ Recurring design patterns and conventions used across the mono-blocks project.
 * [OKLCH Token System](/patterns/OKLCH-Token-System.md) - Perceptually uniform color space with semantic mapping to Carbon v11 `--cds-*` tokens
 * [Per-Tenant Theming](/patterns/Per-Tenant-Theming.md) - Subdomain-based tenant resolution + runtime CSS custom property injection for multi-tenant branding
 * [Middleware Authoring Guide](/patterns/Middleware-Authoring-Guide.md) - How to write, register, and test custom middlewares for the API Connection Layer pipeline
-* [Resource Pattern Guide](/patterns/Resource-Pattern-Guide.md) - How to create typed Resource classes, wire them into TanStack Query hooks, and handle 204 responses
-* [New API Entry Guide](/patterns/New-API-Entry-Guide.md) - Step-by-step guide for wiring new backend entities into the frontend: types, Resource, hooks, re-exports, components
+* [Resource Pattern Guide](/patterns/Resource-Pattern-Guide.md) - How to create typed Resource classes, extend CrudResource for CRUD entities, and handle 204 responses
+* [New API Entry Guide](/patterns/New-API-Entry-Guide.md) - Step-by-step guide for wiring new backend entities: schema, Resource, factory, hooks, components
+* [API Connection Layer](/patterns/API-Connection-Layer.md) - Full architecture of the Koa-style middleware pipeline, Resource pattern, mock transport, and transport resolver

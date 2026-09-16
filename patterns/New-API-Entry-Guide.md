@@ -2,7 +2,7 @@
 type: Pattern
 title: New API Entry Guide
 description: Step-by-step guide for wiring new backend entities into the frontend
-last_updated: '2026-09-11'
+last_updated: '2026-09-15'
 ---
 
 # Pattern: New API Entry Guide
@@ -11,16 +11,18 @@ last_updated: '2026-09-11'
 > **Domain:** HTTP / API Connection Layer
 > **Applies to:** TypeScript, React, `frontend/src/api/`
 > **Enforced by:** Code review
-> **Last updated:** 2026-09-11
+> **Last updated:** 2026-09-15
 > **Status:** Current
 
 ## Overview
 
 A step-by-step procedure for wiring a new backend entity into the frontend, from type definitions through Resource class to TanStack Query hooks and React components.
 
+For schema-driven CRUD entities (the most common case), the `CrudResource<T>` base class provides `list`, `get`, `create`, `update`, `remove`, `related`, and `checkUnique` out of the box — you only need to extend it and set the base path. For entities with custom endpoints beyond CRUD, extend `Resource<T>` and add typed methods.
+
 ## Purpose
 
-Every new backend endpoint added to the frontend follows the same wiring path: define types, create a Resource class, create hooks, re-export types, consume in components. Without a standard sequence, developers forget steps (re-exports, cache invalidation, `enabled` guards) or skip the Resource layer entirely and call the pipeline raw, losing type safety and consistency.
+Every new backend entity added to the frontend follows the same wiring path: define types, create a Resource class, register it in the entity resource factory, create hooks, re-export types, consume in components. Without a standard sequence, developers forget steps (factory registration, cache invalidation, `enabled` guards) or skip the Resource layer entirely and call the pipeline raw, losing type safety and consistency.
 
 This guide makes the wiring repeatable and verifiable. Follow the five steps, then run the checklist at the end.
 
@@ -30,201 +32,223 @@ The wiring has five steps, each producing one file or one section of a file:
 
 ```
 Step 1  ──→  Step 2  ──→  Step 3  ──→  Step 4  ──→  Step 5
-Types         Resource       Hooks          Re-exports     Component
-(resource)    (resource)     (api/)         (api/)         (features/)
+Types         Resource       Factory        Hooks          Component
+(schema)      (resource)     (factory)      (hooks/)       (features/)
 ```
 
 | Step | Layer | File | What you do |
 |------|-------|------|-------------|
-| 1 | Types | `src/api/resources/<entity>-resource.ts` | Define response and request interfaces |
-| 2 | Resource | `src/api/resources/<entity>-resource.ts` | Extend `Resource<T>`, set `basePath`, add typed methods |
-| 3 | Hooks | `src/api/<entity>.ts` | Module singleton, `useQuery` with `enabled` guard, `useMutation` with cache invalidation |
-| 4 | Re-exports | `src/api/<entity>.ts` | Re-export types from the resource file for backward compatibility |
-| 5 | Component | `src/features/*/components/` | Import hooks, render data, handle loading/error states |
+| 1 | Types | `src/schema/config.ts` + `src/schema/types.ts` | Add the entity to the schema config with field definitions, or define custom response/request interfaces for non-CRUD endpoints |
+| 2 | Resource | `src/api/resources/entity-resources.ts` (CRUD) or `src/api/resources/<entity>-resource.ts` (custom) | Extend `CrudResource<T>` for CRUD entities, or `Resource<T>` for custom endpoints |
+| 3 | Factory | `src/api/resources/entity-resource-factory.ts` | Register the new entity type in `BASE_PATHS` and the `getEntityResource` switch |
+| 4 | Hooks | `src/hooks/` | Use `getEntityResource(type)` in query/mutation hooks, or create a module singleton for custom resources |
+| 5 | Component | `src/components/` or `src/routes/` | Import hooks, render data, handle loading/error states |
 
 ## Step-by-Step Procedure
 
-### Step 1 — Define Types in the Resource File
+### Step 1 — Define the Entity in the Schema (CRUD) or Types (Custom)
 
-Define the response and request interfaces that describe the backend contract. Place them in the resource file alongside the class — they are co-located because the resource methods are the only consumers that need the raw types.
+**For schema-driven CRUD entities** (the most common case), add the entity config to `src/schema/config.ts`:
 
 ```typescript
-// frontend/src/api/resources/tenant-resource.ts
+// frontend/src/schema/config.ts
 
-/**
- * Single tenant record returned by GET /api/tenants.
- */
-export interface TenantSummary {
+// 1. Add the entity type to EntityType in src/schema/types.ts
+export type EntityType = 'customer' | 'site' | 'equipment' | 'technician' | 'work_order' | 'invoice';
+
+// 2. Add the entity config in SCHEMA
+const SCHEMA: Record<EntityType, EntityConfig> = {
+  // ...existing entries...
+  invoice: {
+    displayName: 'Invoice',
+    collectionKey: 'invoices',
+    // field definitions, tag maps, etc.
+  },
+};
+
+// 3. Add seed data in src/api/seed.ts
+```
+
+**For non-CRUD endpoints** with custom response types, define the interfaces directly in the resource file:
+
+```typescript
+// frontend/src/api/resources/invoice-resource.ts
+
+/** Single invoice record. */
+export interface InvoiceSummary {
   readonly id: string;
-  readonly name: string;
-  readonly slug: string;
-  readonly active: boolean;
-}
-
-/**
- * Spring PageImpl envelope wrapping a page of tenant records.
- */
-export interface TenantsPageResponse {
-  readonly content: readonly TenantSummary[];
-  readonly totalElements: number;
-  readonly totalPages: number;
-  readonly number: number;
-  readonly size: number;
+  readonly amount: number;
+  readonly status: string;
 }
 ```
 
 **Rules:**
 
 - Use `readonly` on all fields — response types represent server data that the frontend should not mutate
-- Name list responses `<Entity>PageResponse` to match the Spring `PageImpl` envelope convention
-- Name single records `<Entity>Summary` (matching the backend DTO name) or `<Entity>Response` for non-list endpoints
-- Put request body types in the same file (e.g. `CreateTenantRequest`)
+- Schema-driven entities go in `src/schema/`; custom response types go in the resource file
+- Name single records `<Entity>Summary` or `<Entity>Response`
+- Put request body types alongside the response types
 
 ### Step 2 — Create the Resource Class
 
-Extend `Resource<T>`, set `basePath`, and add typed methods that call the protected convenience methods (`get`, `post`, `patch`, `del`).
+**For CRUD entities**, extend `CrudResource<T>` — it provides `list`, `get`, `create`, `update`, `remove`, `related`, and `checkUnique` automatically:
 
 ```typescript
-// frontend/src/api/resources/tenant-resource.ts (continued)
+// frontend/src/api/resources/entity-resources.ts
+
+import { CrudResource } from './crud-resource';
+import type { EntityRecord } from '@/schema/types';
+
+export class InvoiceResource extends CrudResource<EntityRecord> {
+  constructor(transport: Transport) {
+    super('/api/invoices', transport);
+  }
+}
+```
+
+**For entities with custom endpoints**, extend `Resource<T>` and add typed methods that call `this.request()` directly:
+
+```typescript
+// frontend/src/api/resources/invoice-resource.ts
 
 import type { Transport } from '@/http/types';
 import { Resource } from '@/http/resource';
 
-export class TenantResource extends Resource<TenantSummary> {
+export class InvoiceResource extends Resource<InvoiceSummary> {
   constructor(transport: Transport) {
-    super('/api/tenants', transport);
+    super('/api/invoices', transport);
   }
 
   /**
-   * Fetches a page of tenants.
+   * Fetches a page of invoices.
    */
-  readonly list = (
-    page: number,
-    size: number,
-    signal?: AbortSignal,
-  ): Promise<TenantsPageResponse> => {
-    return this.get<TenantsPageResponse>('', {
+  readonly list = (page: number, size: number, signal?: AbortSignal): Promise<InvoicesPageResponse> => {
+    return this.request<InvoicesPageResponse>('GET', '', {
       params: { page, size },
       signal,
-    });
+    }).then(res => res.data);
   };
 
   /**
-   * Fetches a single tenant by ID.
+   * Approves an invoice — custom endpoint beyond CRUD.
    */
-  readonly getOne = (tenantId: string, signal?: AbortSignal): Promise<TenantSummary> => {
-    return this.get<TenantSummary>(`/${encodeURIComponent(tenantId)}`, { signal });
+  readonly approve = (invoiceId: string): Promise<void> => {
+    return this.request('PATCH', `/${encodeURIComponent(invoiceId)}/approve`)
+      .then(res => { if (res.status === 204) return; return res.data; });
   };
 }
 ```
 
 **Rules:**
 
-- The generic parameter `T` on `Resource<T>` matches the single-entity type (`TenantSummary`)
-- `basePath` matches the backend controller prefix (e.g. `/api/tenants`)
-- Use `this.get<R>()` when the response type differs from `T`
+- **Always call `this.request()` directly** in CrudResource and custom Resource methods — never call `this.get()`/`this.post()` from a subclass, as they shadow the base class methods and cause infinite recursion
+- `basePath` matches the backend controller prefix (e.g. `/api/invoices`)
 - Use `encodeURIComponent()` on all dynamic URL segments
 - Pass `signal` from the hook layer so TanStack Query can cancel requests
-- Use `readonly` arrow-function properties for method declarations (matching the existing `UserResource` and `MeResource` patterns)
-- For `PATCH`/`DELETE` that return 204, type the method as `Promise<void>` and `await` without returning
+- For `PATCH`/`DELETE` that return 204, type the method as `Promise<void>` and handle the 204 status
 
-### Step 3 — Create the Hooks File
+### Step 3 — Register in the Entity Resource Factory
 
-Create `src/api/<entity>.ts` with a module-level resource singleton, query hooks with `enabled` guards, and mutation hooks with cache invalidation.
+For CRUD entities, register the new type in the factory so hooks can look it up by entity type:
 
 ```typescript
-// frontend/src/api/tenants.ts
+// frontend/src/api/resources/entity-resource-factory.ts
+
+// 1. Add the base path mapping
+const BASE_PATHS: Record<string, string> = {
+  customer: '/api/customers',
+  site: '/api/sites',
+  equipment: '/api/equipment',
+  technician: '/api/technicians',
+  work_order: '/api/work-orders',
+  invoice: '/api/invoices',  // ← add this
+};
+
+// 2. Add the case in getEntityResource
+export function getEntityResource(type: EntityType, transport?: Transport): CrudResource<EntityRecord> {
+  const basePath = BASE_PATHS[type];
+  if (!basePath) throw new Error(`Unknown entity type: ${type}`);
+  // ...caching logic...
+}
+```
+
+For non-CRUD resources with custom hooks, skip this step and create a module-level singleton instead (see Step 4).
+
+### Step 4 — Create the Hooks
+
+**For CRUD entities** using the factory pattern, use `getEntityResource(type)` in hooks:
+
+```typescript
+// frontend/src/hooks/useInvoices.ts
 
 import { useQuery } from '@tanstack/react-query';
-import { TenantResource } from './resources/tenant-resource';
-import { request } from '@/http/api-client';
+import { getEntityResource } from '@/api/resources/entity-resource-factory';
 
-// Step 4 happens here too (see below).
-
-const tenantResource = new TenantResource(request);
-
-/**
- * React Query hook for fetching the tenant list.
- *
- * Stays disabled until an access token is available.
- */
-export const useTenantsQuery = (accessToken: string | undefined, page: number, size: number) => {
+export const useInvoicesQuery = (page: number, size: number) => {
   return useQuery({
-    queryKey: ['tenants', accessToken, page, size],
-    enabled: accessToken !== undefined,
-    queryFn: ({ signal }) => tenantResource.list(page, size, signal),
+    queryKey: ['list', 'invoice', page, size],
+    queryFn: ({ signal }) => getEntityResource('invoice').list({ page, size, signal }),
   });
 };
 ```
 
-**Rules:**
-
-- Instantiate the resource as a **module-level singleton**: `const tenantResource = new TenantResource(request)`
-- Always use the `request` export from `@/http/api-client` — never create a second `createApiClient` instance
-- Query keys follow the pattern `['<entity>', ...distinguishingValues]` — include `accessToken` so TanStack Query refetches on identity change
-- Set `enabled: accessToken !== undefined` on every query hook — this prevents requests before the user is authenticated
-- Pass `signal` from the query function context to the resource method so TanStack Query can abort stale requests
-- For mutations, invalidate the entity's query cache on success:
+**For custom resources** with a module singleton:
 
 ```typescript
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+// frontend/src/hooks/useInvoices.ts
 
-export const useCreateTenantMutation = (_accessToken: string) => {
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { InvoiceResource } from '@/api/resources/invoice-resource';
+import { getTransport } from '@/api/transport-resolver';
+
+const invoiceResource = new InvoiceResource(getTransport());
+
+export const useInvoicesQuery = (page: number, size: number) => {
+  return useQuery({
+    queryKey: ['invoices', page, size],
+    queryFn: ({ signal }) => invoiceResource.list(page, size, signal),
+  });
+};
+
+export const useApproveInvoiceMutation = () => {
   const queryClient = useQueryClient();
-
   return useMutation({
-    mutationFn: (name: string) => tenantResource.create(name),
+    mutationFn: (invoiceId: string) => invoiceResource.approve(invoiceId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['tenants'] });
+      void queryClient.invalidateQueries({ queryKey: ['invoices'] });
     },
   });
 };
 ```
 
-- The `_accessToken` parameter follows the convention from `useInviteUserMutation` and `useUpdateUserStatusMutation` — it is not used inside the mutation but keeps the hook signature consistent with query hooks
-
-### Step 4 — Re-export Types
-
-Re-export the resource file's types from the hooks file. This preserves backward compatibility: components that imported types from `api/users` before the resource split continue to work.
-
-```typescript
-// frontend/src/api/tenants.ts (add alongside imports)
-
-// Re-export types for backward compatibility.
-export type { TenantSummary, TenantsPageResponse } from './resources/tenant-resource';
-```
-
 **Rules:**
 
-- Use `export type` (type-only re-export) to avoid bundling the resource class into component bundles
-- Re-export every public type defined in the resource file
-- Place the re-export line near the top of the file, after the `import` statements
+- CRUD entities use `getEntityResource(type)` from the factory — no manual instantiation
+- Custom resources use `new XResource(getTransport())` as a module-level singleton
+- Always use `getTransport()` from `@/api/transport-resolver` — never import `request` or `createApiClient` directly in hooks
+- Query keys follow the pattern `['<entity>', ...distinguishingValues]`
+- For mutations, invalidate the entity's query cache on success
+- Pass `signal` from the query function context to the resource method so TanStack Query can abort stale requests
 
 ### Step 5 — Use the Hooks in React Components
 
 Import hooks in the component and handle loading, error, and success states.
 
 ```tsx
-// frontend/src/features/tenants/components/TenantsListPage.tsx
+// frontend/src/routes/_app/invoices/index.tsx
 
-import { useTenantsQuery } from '@/api/tenants';
-import { useAuth } from '@/auth';
+import { useInvoicesQuery } from '@/hooks/useInvoices';
 
-export function TenantsListPage() {
-  const { user } = useAuth();
-  const { data, isLoading, error } = useTenantsQuery(
-    user?.access_token,
-    0,
-    20,
-  );
+export function InvoicesListPage() {
+  const { data, isLoading, error } = useInvoicesQuery(0, 20);
 
-  if (isLoading) return <div>Loading tenants...</div>;
-  if (error) return <div>Failed to load tenants</div>;
+  if (isLoading) return <div>Loading invoices...</div>;
+  if (error) return <div>Failed to load invoices</div>;
 
   return (
     <ul>
-      {data?.content.map((tenant) => (
-        <li key={tenant.id}>{tenant.name}</li>
+      {data?.items.map((invoice) => (
+        <li key={invoice.id}>{invoice.amount}</li>
       ))}
     </ul>
   );
@@ -235,110 +259,113 @@ export function TenantsListPage() {
 
 - Never call resource methods directly in components — always go through hooks
 - Handle all three states: `isLoading`, `error`, and the data-present case
-- Pass `user?.access_token` from the auth context to the hook (it handles the `undefined` case via `enabled`)
 
-## Worked Example: Complete Files
+## Worked Example: Adding a CRUD Entity
 
-This example adds a `TenantsResource` for a hypothetical `GET /api/tenants` endpoint.
+This example adds a `Product` entity to the schema-driven CRUD system.
 
-### File: `frontend/src/api/resources/tenant-resource.ts`
+### Step 1: Schema
 
 ```typescript
-/**
- * TenantResource — typed API resource for /api/tenants endpoints.
- *
- * @module api/resources/tenant-resource
- */
+// frontend/src/schema/types.ts — add 'product' to EntityType
+export type EntityType = 'customer' | 'site' | 'equipment' | 'technician' | 'work_order' | 'product';
 
-import type { Transport } from '@/http/types';
-import { Resource } from '@/http/resource';
+// frontend/src/schema/config.ts — add the entity config
+const SCHEMA: Record<EntityType, EntityConfig> = {
+  // ...existing entries...
+  product: {
+    displayName: 'Product',
+    collectionKey: 'products',
+    fields: [
+      { key: 'name', label: 'Name', type: 'text', required: true },
+      { key: 'price', label: 'Price', type: 'number', required: true },
+      { key: 'status', label: 'Status', type: 'tag', tagFamily: 'status' },
+    ],
+    tagFamilies: { status: ['active', 'discontinued'] },
+    storeKey: 'products',
+  },
+};
 
-// ── Response types ────────────────────────────────────────────────
+// frontend/src/api/seed.ts — add seed data
+```
 
-/** Single tenant record returned by GET /api/tenants. */
-export interface TenantSummary {
-  readonly id: string;
-  readonly name: string;
-  readonly slug: string;
-  readonly active: boolean;
-}
+### Step 2: Resource
 
-/** Spring PageImpl envelope for paginated tenant results. */
-export interface TenantsPageResponse {
-  readonly content: readonly TenantSummary[];
-  readonly totalElements: number;
-  readonly totalPages: number;
-  readonly number: number;
-  readonly size: number;
-}
+```typescript
+// frontend/src/api/resources/entity-resources.ts — add the class
+import { CrudResource } from './crud-resource';
+import type { EntityRecord } from '@/schema/types';
 
-// ── Resource class ────────────────────────────────────────────────
-
-/**
- * API resource for the /api/tenants endpoint family.
- */
-export class TenantResource extends Resource<TenantSummary> {
+export class ProductResource extends CrudResource<EntityRecord> {
   constructor(transport: Transport) {
-    super('/api/tenants', transport);
+    super('/api/products', transport);
   }
-
-  readonly list = (
-    page: number,
-    size: number,
-    signal?: AbortSignal,
-  ): Promise<TenantsPageResponse> => {
-    return this.get<TenantsPageResponse>('', {
-      params: { page, size },
-      signal,
-    });
-  };
-
-  readonly getOne = (tenantId: string, signal?: AbortSignal): Promise<TenantSummary> => {
-    return this.get<TenantSummary>(`/${encodeURIComponent(tenantId)}`, { signal });
-  };
 }
 ```
 
-### File: `frontend/src/api/tenants.ts`
+### Step 3: Factory Registration
 
 ```typescript
+// frontend/src/api/resources/entity-resource-factory.ts — add to BASE_PATHS
+const BASE_PATHS: Record<string, string> = {
+  // ...existing entries...
+  product: '/api/products',
+};
+
+// Add the case in getEntityResource (it works automatically via BASE_PATHS lookup)
+```
+
+### Step 4: Hooks
+
+```typescript
+// frontend/src/hooks/useProducts.ts
 import { useQuery } from '@tanstack/react-query';
+import { getEntityResource } from '@/api/resources/entity-resource-factory';
 
-import { TenantResource } from './resources/tenant-resource';
-
-import { request } from '@/http/api-client';
-
-// Re-export types for backward compatibility.
-export type { TenantSummary, TenantsPageResponse } from './resources/tenant-resource';
-
-const tenantResource = new TenantResource(request);
-
-/**
- * React Query hook for fetching the tenant list.
- * Stays disabled until an access token is available.
- */
-export const useTenantsQuery = (accessToken: string | undefined, page: number, size: number) => {
+export const useProductsQuery = (opts?: { page?: number; size?: number }) => {
   return useQuery({
-    queryKey: ['tenants', accessToken, page, size],
-    enabled: accessToken !== undefined,
-    queryFn: ({ signal }) => tenantResource.list(page, size, signal),
+    queryKey: ['list', 'product', opts?.page, opts?.size],
+    queryFn: ({ signal }) => getEntityResource('product').list({ ...opts, signal }),
   });
 };
+```
+
+### Step 5: Component
+
+```tsx
+// frontend/src/routes/_app/products/index.tsx
+import { useProductsQuery } from '@/hooks/useProducts';
+
+export function ProductsListPage() {
+  const { data, isLoading, error } = useProductsQuery({ page: 0, size: 20 });
+
+  if (isLoading) return <div>Loading products...</div>;
+  if (error) return <div>Failed to load products</div>;
+
+  return (
+    <ul>
+      {data?.items.map((product) => (
+        <li key={product.id}>{product.name}</li>
+      ))}
+    </ul>
+  );
+}
 ```
 
 ## Checklist
 
 After adding a new API entry, verify each item:
 
-- [ ] Types defined in the resource file with `readonly` fields
-- [ ] Resource class extends `Resource<T>` and sets correct `basePath`
+- [ ] Entity type added to `EntityType` union in `src/schema/types.ts` (for CRUD entities)
+- [ ] Entity config added to `SCHEMA` in `src/schema/config.ts` (for CRUD entities)
+- [ ] Seed data added in `src/api/seed.ts` (for CRUD entities)
+- [ ] Resource class extends `CrudResource<T>` (CRUD) or `Resource<T>` (custom)
+- [ ] Resource methods call `this.request()` directly — never `this.get()`/`this.post()` from a subclass
 - [ ] Resource methods use `encodeURIComponent()` on dynamic URL segments
 - [ ] Resource methods pass `signal` through to support request cancellation
-- [ ] Resource instantiated as module singleton (`const xResource = new XResource(request)`)
-- [ ] Query hook uses `enabled: accessToken !== undefined` guard
-- [ ] Query key follows `['<entity>', ...]` convention and includes `accessToken`
+- [ ] Base path registered in `entity-resource-factory.ts` `BASE_PATHS` (for CRUD entities)
+- [ ] Hooks use `getEntityResource(type)` (CRUD) or module singleton with `getTransport()` (custom)
 - [ ] Mutation hooks invalidate the entity's query cache on `onSuccess`
-- [ ] Types re-exported with `export type` from the hooks file
 - [ ] Components import hooks, not resource methods directly
 - [ ] `yarn lint` passes
 - [ ] `yarn build` passes (typecheck + build)
@@ -350,57 +377,57 @@ After adding a new API entry, verify each item:
 
 ```typescript
 // ❌ Calls the pipeline raw, losing type safety and basePath convention
-import { request } from '@/http/api-client';
+import { getTransport } from '@/api/transport-resolver';
 
-const fetchTenants = async (page: number) => {
-  const res = await request({
-    config: { url: '/api/tenants', method: 'GET', headers: {} },
+const fetchInvoices = async (page: number) => {
+  const transport = getTransport();
+  const res = await transport({
+    config: { url: '/api/invoices', method: 'GET', headers: {} },
     meta: {},
   });
   return res.data;
 };
 ```
 
-**Why this is wrong:** This bypasses the `Resource` base class, losing automatic `Content-Type` header injection, `basePath` convention, 204 handling, and the typed method pattern that makes resources discoverable and consistent.
+**Why this is wrong:** This bypasses the `Resource` / `CrudResource` base class, losing automatic `Content-Type` header injection, `basePath` convention, 204 handling, and the typed method pattern that makes resources discoverable and consistent.
 
-### Forgetting the `enabled` guard
+### Calling this.get() from a subclass
 
 ```typescript
-// ❌ Fires before authentication, causing 401 errors
-export const useTenantsQuery = (accessToken: string | undefined, page: number, size: number) => {
-  return useQuery({
-    queryKey: ['tenants', page, size],
-    queryFn: ({ signal }) => tenantResource.list(page, size, signal),
-  });
-};
+// ❌ Causes infinite recursion — CrudResource.get() shadows Resource.get()
+export class InvoiceResource extends CrudResource<EntityRecord> {
+  readonly list = (opts?: ListOptions) => {
+    return this.get<InvoiceListResponse>('', { params: opts }); // ← infinite recursion
+  };
+}
 ```
 
-**Why this is wrong:** Without `enabled: accessToken !== undefined`, TanStack Query fires the request immediately. The auth middleware has no token and the request hits the backend unauthenticated, producing 401 errors and triggering the `auth:unauthorized` event.
+**Why this is wrong:** `CrudResource.get(id)` and `Resource.get(path)` have different signatures. When a subclass calls `this.get()` without arguments matching the subclass signature, it recursively calls itself. Always use `this.request()` directly in subclass methods.
 
 ### Missing cache invalidation in mutations
 
 ```typescript
-// ❌ After creating a tenant, the list still shows stale data
-export const useCreateTenantMutation = () => {
+// ❌ After creating a record, the list still shows stale data
+export const useCreateInvoiceMutation = () => {
   return useMutation({
-    mutationFn: (name: string) => tenantResource.create(name),
+    mutationFn: (data: CreateInvoiceRequest) => getEntityResource('invoice').create(data),
     // no onSuccess → stale query cache
   });
 };
 ```
 
-**Why this is wrong:** Without `queryClient.invalidateQueries({ queryKey: ['tenants'] })`, the list query keeps serving the cached response. The new tenant does not appear until the cache expires or a manual refetch.
+**Why this is wrong:** Without `queryClient.invalidateQueries({ queryKey: ['list', 'invoice'] })`, the list query keeps serving the cached response. The new record does not appear until the cache expires or a manual refetch.
 
 ## When to Apply
 
-- A new backend entity (users, tenants, invites, etc.) needs frontend API access
-- An existing entity gains new endpoints that need new resource methods or hooks
+- A new backend entity needs frontend CRUD access (use `CrudResource<T>` + factory)
+- An existing entity gains custom endpoints beyond CRUD (extend `Resource<T>` with custom methods)
 - A one-off endpoint that will have multiple operations sharing a base path
 
 ## When NOT to Apply
 
-- A single one-off request with no shared base path — call `request()` directly
-- An endpoint that returns a non-JSON response (e.g. file download) — call `request()` and handle the `ResponseContext` directly
+- A single one-off request with no shared base path — call `getTransport()` directly
+- An endpoint that returns a non-JSON response (e.g. file download) — call `getTransport()` and handle the `ResponseContext` directly
 - An endpoint requiring a different `Content-Type` — override the header in the resource method's `config` argument rather than abandoning the Resource class
 
 ## Escape Hatch
@@ -408,25 +435,27 @@ export const useCreateTenantMutation = () => {
 If a resource method needs to bypass `Content-Type: application/json`, pass the override in the `config` argument:
 
 ```typescript
-readonly uploadLogo = (tenantId: string, file: File): Promise<void> => {
-  return this.post<void>(`/${encodeURIComponent(tenantId)}/logo`, file, {
+readonly uploadLogo = (id: string, file: File): Promise<void> => {
+  return this.request<void>('POST', `/${encodeURIComponent(id)}/logo`, {
+    data: file,
     headers: { 'Content-Type': 'multipart/form-data' },
-  });
+  }).then(res => res.data);
 };
 ```
 
-For methods that need access to the full `ResponseContext` (e.g. to read a `Location` header), call `request()` directly instead of a convenience method.
+For methods that need access to the full `ResponseContext` (e.g. to read a `Location` header), call `this.request()` and work with the returned `ResponseContext` directly.
 
 ## Detection
 
 In code review, look for:
 
-- Direct `request()` or `axios` calls in hook files or components — these should go through a Resource
+- Direct `getTransport()` or `axios` calls in hook files or components — these should go through a Resource
+- Subclass methods calling `this.get()` / `this.post()` — causes infinite recursion, use `this.request()` instead
 - Resources that import React or TanStack Query — resources are framework-agnostic
-- Query hooks missing the `enabled: accessToken !== undefined` guard
 - Mutation hooks missing `onSuccess` cache invalidation
 - Missing `encodeURIComponent()` on dynamic URL segments
 - Missing `signal` passthrough on resource methods used by query hooks
+- Missing `BASE_PATHS` entry in `entity-resource-factory.ts` for new CRUD entities
 
 ## Related Patterns
 
@@ -436,7 +465,8 @@ In code review, look for:
 ## See Also
 
 - [API-Connection-Layer](API-Connection-Layer) — full architecture overview of the middleware pipeline
-- `frontend/src/api/resources/user-resource.ts` — full-featured resource with GET, POST, PATCH
-- `frontend/src/api/resources/me-resource.ts` — simplest concrete resource example
-- `frontend/src/api/users.ts` — hook wiring for a resource with queries and mutations
-- `frontend/src/api/me.ts` — hook wiring for a read-only resource
+- `frontend/src/api/resources/crud-resource.ts` — CrudResource base class with 7 CRUD methods
+- `frontend/src/api/resources/entity-resources.ts` — concrete entity resource classes
+- `frontend/src/api/resources/entity-resource-factory.ts` — cached factory for CRUD resources
+- `frontend/src/api/mock-transport.ts` — mock transport that routes URLs to mockDb
+- `frontend/src/hooks/useEntityList.ts` — TanStack Query hooks using the factory pattern

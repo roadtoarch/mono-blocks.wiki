@@ -2,7 +2,7 @@
 type: Pattern
 title: Middleware Authoring Guide
 description: How to write, register, and test custom middlewares for the API Connection Layer pipeline
-last_updated: '2026-09-11'
+last_updated: '2026-09-15'
 ---
 
 # Pattern: Middleware Authoring Guide
@@ -11,7 +11,7 @@ last_updated: '2026-09-11'
 > **Domain:** HTTP / API Connection Layer
 > **Applies to:** TypeScript, `frontend/src/http/`
 > **Enforced by:** Code review
-> **Last updated:** 2026-09-11
+> **Last updated:** 2026-09-15
 > **Status:** Current
 
 ## Overview
@@ -132,11 +132,15 @@ Pass your middleware to `createApiClient` via the `middlewares` option:
 import { createApiClient } from '@/http/api-client';
 import { timingMiddleware } from './middlewares/timing';
 
-const request = createApiClient({
+const transport = createApiClient({
   baseURL: env.VITE_API_URL,
   tokenProvider: oidcTokenProvider,
   middlewares: [timingMiddleware, requestIdMiddleware],
 });
+
+// Then set it as the app's transport
+import { setTransport } from '@/api/transport-resolver';
+setTransport(transport);
 ```
 
 Custom middlewares are **prepended before the standard stack** (`auth → trace → retry → headers → transport`), so they run first on the request path and last on the response path.
@@ -146,6 +150,8 @@ Execution order with custom middlewares:
 ```text
 [timing] → [requestId] → [auth] → [trace] → [retry] → [headers] → [transport]
 ```
+
+Note: The default transport used by the app is set via `setTransport()` in `transport-resolver.ts`. To use a custom pipeline with additional middlewares, create it with `createApiClient()` and set it before the app renders.
 
 ## Error Handling in Middlewares
 
