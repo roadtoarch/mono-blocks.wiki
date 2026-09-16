@@ -1,0 +1,98 @@
+---
+type: Code
+title: useContainerWidth Hook
+description: ResizeObserver-based React hook that returns a ref, the container width, and a Carbon-style breakpoint bucket.
+last_updated: '2026-09-15'
+---
+
+# useContainerWidth Hook
+
+Observes the width of a DOM element with `ResizeObserver` and returns both the raw pixel width and a breakpoint bucket. This lets a component react to the size of its own container rather than the browser viewport.
+
+## Public interface
+
+```ts
+export type ContainerBreakpoint = 'sm' | 'md' | 'lg';
+
+export interface UseContainerWidthOptions {
+  breakpoints?: { sm: number; md: number };
+}
+
+export interface UseContainerWidthResult {
+  ref: React.RefObject<HTMLDivElement | null>;
+  width: number;
+  breakpoint: ContainerBreakpoint;
+}
+
+export function useContainerWidth(options?: UseContainerWidthOptions): UseContainerWidthResult;
+```
+
+## Return shape
+
+| Property | Type | Description |
+|---|---|---|
+| `ref` | `React.RefObject<HTMLDivElement \| null>` | Attach this ref to the element whose width should be observed. |
+| `width` | `number` | Current width in pixels. Starts at `0` before the first observation. |
+| `breakpoint` | `ContainerBreakpoint` | Current bucket: `sm`, `md`, or `lg`. |
+
+## Default breakpoints
+
+| Breakpoint | Width range |
+|---|---|
+| `sm` | `< 320px` |
+| `md` | `320px` – `671px` |
+| `lg` | `>= 672px` |
+
+The defaults are intentionally smaller than Carbon's viewport grid because they describe the space inside `.mb-main`, not the full viewport.
+
+## Customization
+
+Pass an object with `sm` and `md` thresholds:
+
+```ts
+const { ref, width, breakpoint } = useContainerWidth({
+  breakpoints: { sm: 240, md: 480 },
+});
+```
+
+`md` is the upper bound of the `md` bucket; anything `>= md` becomes `lg`. `sm` is the upper bound of the `sm` bucket.
+
+## Example
+
+```tsx
+import { useContainerWidth } from '@/hooks/useContainerWidth';
+
+export function ResponsivePanel() {
+  const { ref, width, breakpoint } = useContainerWidth();
+
+  return (
+    <div ref={ref}>
+      <p>Width: {width}px</p>
+      <p>Breakpoint: {breakpoint}</p>
+      {breakpoint === 'sm' ? <CompactView /> : <FullView />}
+    </div>
+  );
+}
+```
+
+## Gotchas
+
+- **Initial state is `width: 0`, `breakpoint: 'sm'`.** Render a `sm`-safe fallback or skeleton on first paint.
+- **Attach `ref` to the element that defines the width you care about.** Extra wrappers can measure the wrong box.
+- **Not for purely visual changes.** Use CSS container queries if the React tree does not need to change.
+- **Client-side only.** `ResizeObserver` does not exist outside the browser.
+
+## Related
+
+- [Container-Aware Responsive Layout](Container-Aware-Responsive-Layout) — the pattern this hook implements
+- [EntityTable](EntityTable) — a component that consumes the hook
+
+## Metadata for tooling
+
+| Key | Value |
+|---|---|
+| `source_file` | `frontend/src/hooks/useContainerWidth.ts` |
+| `exported_symbols` | `useContainerWidth`, `ContainerBreakpoint`, `UseContainerWidthOptions`, `UseContainerWidthResult` |
+| `default_breakpoints` | `sm: < 320px`, `md: 320px–671px`, `lg: >= 672px` |
+| `related_scss_classes` | `.mb-entity-cards`, `.mb-entity-card*` |
+| `convention` | Return `{ ref, width, breakpoint }`; thresholds overridable via `breakpoints` option |

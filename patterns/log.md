@@ -1,5 +1,9 @@
 # Patterns Update Log
 
+## 2026-09-15
+
+* **Creation**: Added [Container-Aware Responsive Layout](/patterns/Container-Aware-Responsive-Layout.md) — ResizeObserver-driven container breakpoints for React render switching
+
 ## 2026-09-11
 
 * **Update**: Added [Middleware Authoring Guide](/patterns/Middleware-Authoring-Guide.md) — pattern for writing custom middlewares in the API Connection Layer pipeline

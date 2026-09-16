@@ -13,3 +13,4 @@ Recurring solutions and conventions found across the mono-blocks codebase. Each 
 | [Resource Pattern Guide](Resource-Pattern-Guide) | How to create typed Resource classes, extend CrudResource for CRUD entities, and handle 204 responses |
 | [New API Entry Guide](New-API-Entry-Guide) | Step-by-step guide for wiring new backend entities into the frontend: schema, Resource, factory, hooks |
 | [API Connection Layer](API-Connection-Layer) | Full architecture of the Koa-style middleware pipeline, Resource pattern, mock transport, and transport resolver |
+| [Container-Aware Responsive Layout](Container-Aware-Responsive-Layout) | ResizeObserver-driven container breakpoints that switch React renders when a component's container shrinks |
