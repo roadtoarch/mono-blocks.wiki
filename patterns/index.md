@@ -12,3 +12,4 @@ Recurring design patterns and conventions used across the mono-blocks project.
 * [New API Entry Guide](/patterns/New-API-Entry-Guide.md) - Step-by-step guide for wiring new backend entities: schema, Resource, factory, hooks, components
 * [API Connection Layer](/patterns/API-Connection-Layer.md) - Full architecture of the Koa-style middleware pipeline, Resource pattern, mock transport, and transport resolver
 * [Container-Aware Responsive Layout](/patterns/Container-Aware-Responsive-Layout.md) - ResizeObserver-driven container breakpoints that switch React renders when a component's container shrinks
+* [Push-Style Side Navigation](/patterns/Push-Style-Side-Navigation.md) - Carbon `SideNav` that stays in the document flow and pushes the main content instead of overlaying it
