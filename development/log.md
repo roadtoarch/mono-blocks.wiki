@@ -1,5 +1,9 @@
 # Development Update Log
 
+## 2026-10-09
+
+* **Creation**: Added the [Routing](/development/routing/index.md) documentation baseline — overview, file-based routing guide, current inventories for `frontend` and `frontend_old`, nr-waste-plus reference inventory, code-based → file-based migration guide, and 15 planned-feature stubs
+
 ## 2026-09-04
 
 * **Creation**: Added [Development Setup](/development/Development-Setup.md) — how to run the project locally

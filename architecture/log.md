@@ -1,5 +1,9 @@
 # Architecture Update Log
 
+## 2026-10-10
+
+* **Update**: [API Connection Layer](/architecture/API-Connection-Layer.md) — `next()` guard contract corrected after the `compose.ts` bugfix: concurrent duplicates throw (per-invocation `inFlight` set of levels), a settled call may be re-invoked and re-runs the downstream chain (the retry middleware's contract). The old "rejects any re-entry" claim was false and had left retry broken through compose
+
 ## 2026-09-11
 
 * **Update**: Added [API Connection Layer](/architecture/API-Connection-Layer.md) — Koa-style middleware pipeline architecture overview with sequence diagram and context data flow

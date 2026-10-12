@@ -2,7 +2,7 @@
 type: Architecture
 title: API Connection Layer
 description: Koa-style middleware pipeline that handles every HTTP request leaving the frontend
-last_updated: '2026-09-11'
+last_updated: '2026-10-10'
 ---
 
 # API Connection Layer
@@ -144,7 +144,7 @@ type Middleware = (
 ) => Promise<ResponseContext>;
 ```
 
-Calling `next()` delegates to the next middleware (or transport, if this is the last middleware). Calling `next()` more than once inside a single middleware throws an error — the composition engine tracks dispatch order and rejects re-entry.
+Calling `next()` delegates to the next middleware (or transport, if this is the last middleware). Calling `next()` again while a previous call is still in flight throws — the composition engine tracks in-flight levels and rejects concurrent duplicates, so two responses never race through one chain. A *settled* `next()` may be re-invoked: sequential re-entry re-runs the downstream chain, which is the retry middleware's contract.
 
 ### Transport
 

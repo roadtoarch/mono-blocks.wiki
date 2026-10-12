@@ -2,7 +2,7 @@
 type: Pattern
 title: Middleware Authoring Guide
 description: How to write, register, and test custom middlewares for the API Connection Layer pipeline
-last_updated: '2026-09-15'
+last_updated: '2026-10-10'
 ---
 
 # Pattern: Middleware Authoring Guide
@@ -11,7 +11,7 @@ last_updated: '2026-09-15'
 > **Domain:** HTTP / API Connection Layer
 > **Applies to:** TypeScript, `frontend/src/http/`
 > **Enforced by:** Code review
-> **Last updated:** 2026-09-15
+> **Last updated:** 2026-10-10
 > **Status:** Current
 
 ## Overview
@@ -105,12 +105,36 @@ This middleware:
 ```typescript
 const badMiddleware: Middleware = async (ctx, next) => {
   const res1 = await next();
-  const res2 = await next(); // ← throws: "next() called multiple times"
+  const res2 = await next(); // ← silently re-runs the downstream chain
   return res1;
 };
 ```
 
-**Why this is wrong:** The composition engine tracks dispatch order. Calling `next()` twice in one middleware invocation corrupts the chain and throws immediately. A middleware gets exactly one pass through the downstream pipeline.
+**Why this is wrong:** a *settled* `next()` may legally be re-invoked (see
+The `next()` Guard below), so this does **not** throw —
+it's worse. The second call re-runs the entire downstream chain, issuing a
+**duplicate request**, and the middleware then returns the stale first
+response. A middleware should take one pass through the pipeline and
+re-enter only deliberately, after a **failed** attempt — that is the retry
+middleware's contract, and the legal shape:
+
+```typescript
+// legal sequential re-entry — catch a failed attempt, then dispatch again
+try {
+  return await next(); // attempt 1 — if it throws, it has settled
+} catch (error) {
+  if (!isRetryable(error)) throw error;
+  return await next(); // attempt 2 — re-runs the downstream chain on purpose
+}
+```
+
+What still throws is a **concurrent duplicate** — invoking `next()` again
+while the previous call is still in flight (not awaited):
+
+```typescript
+const res1 = next(); // in flight…
+const res2 = await next(); // ← throws: "next() called multiple times"
+```
 
 Another anti-pattern — mutating the response body:
 
@@ -172,31 +196,41 @@ const errorLoggingMiddleware: Middleware = async (ctx, next) => {
 
 Key points:
 
-- Always re-throw unless the middleware deliberately recovers (e.g. retry middleware catches and re-tries, then either returns success or throws the last error).
+- Always re-throw unless the middleware deliberately recovers (e.g. retry middleware catches and re-tries, then either returns success or throws the last error). This works end-to-end through compose: since the guard rework, retry re-enters the settled chain per attempt — before that, retry never functioned through composition (its unit tests mocked `next` in isolation) and the second dispatch threw.
 - `catch` blocks receive pipeline-typed errors (`HttpError`, `NetworkError`, `AbortError`), not raw `AxiosError`.
 - A middleware that does **not** call `next()` short-circuits the pipeline and must return its own `ResponseContext` (e.g. a cache hit).
 
 ## The `next()` Guard
 
-The composition engine in `compose.ts` enforces single-invocation:
+The composition engine in `compose.ts` distinguishes **concurrent
+duplicates** (rejected) from **sequential re-entry** (allowed):
 
 ```typescript
 export const compose = (middlewares: Middleware[], transport: Transport): Transport => {
   return async (ctx: RequestContext): Promise<ResponseContext> => {
-    let index = -1;
+    // Levels whose downstream chain is currently executing. A level is
+    // marked while its middleware call runs and unmarked when that call
+    // settles, so concurrent duplicates throw while sequential
+    // re-entry (retry) is allowed.
+    const inFlight = new Set<number>();
 
     const dispatch = async (i: number): Promise<ResponseContext> => {
-      if (i <= index) {
+      if (inFlight.has(i)) {
         throw new Error('next() called multiple times');
       }
-      index = i;
+      inFlight.add(i);
 
-      if (i >= middlewares.length) {
-        return transport(ctx);
+      try {
+        // End of middleware chain — hand off to transport.
+        if (i >= middlewares.length) {
+          return await transport(ctx);
+        }
+
+        const middleware = middlewares[i];
+        return await middleware(ctx, () => dispatch(i + 1));
+      } finally {
+        inFlight.delete(i);
       }
-
-      const middleware = middlewares[i];
-      return middleware(ctx, () => dispatch(i + 1));
     };
 
     return dispatch(0);
@@ -204,7 +238,23 @@ export const compose = (middlewares: Middleware[], transport: Transport): Transp
 };
 ```
 
-If `i <= index`, `next()` has already been called once — a second call is a logic error.
+The contract, both halves:
+
+- **Concurrent duplicate throws.** A level is marked in `inFlight` while its
+  middleware call runs; calling `next()` again before that call settles finds
+  the mark and throws `next() called multiple times`. This is the guard's
+  reason to exist: two responses must never race through one chain.
+- **Sequential re-entry re-runs downstream.** The `finally` unmarks the level
+  when the call settles — success *or* failure — so a later `next()` at the
+  same level dispatches the downstream chain again. This is the retry
+  middleware's contract: a failed attempt is awaited (and throws), then the
+  next attempt re-dispatches.
+
+The older monotonic `i <= index` guard rejected *any* second call, which
+broke retry through compose entirely (retry only worked in isolation, where
+its `next` was mocked). The `inFlight` set replaced it; the integration
+tests in `src/http/middlewares/retry.unit.test.ts` (`retry through compose`)
+pin the behavior end-to-end.
 
 ## Testing Pattern
 
@@ -264,7 +314,7 @@ In code review, look for:
 
 - Direct `axios` imports outside `http/transport.ts` — these bypass the pipeline
 - `catch` blocks that swallow errors without re-throwing — these hide failures from callers
-- Multiple `next()` calls in a single middleware — the composition engine will catch this at runtime, but catching it in review is better
+- Multiple `next()` calls in a single middleware — concurrent duplicates are caught at runtime by the composition engine, but sequential re-entry is legal (that's how retry works) and still usually a review smell: it re-runs the whole downstream chain, issuing a duplicate request
 
 ## Related Patterns
 

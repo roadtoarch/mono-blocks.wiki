@@ -2,7 +2,7 @@
 type: Pattern
 title: API Connection Layer
 description: Full architecture of the Koa-style middleware pipeline, Resource pattern, mock transport, and transport resolver
-last_updated: '2026-09-15'
+last_updated: '2026-10-10'
 ---
 
 # Pattern: API Connection Layer
@@ -139,7 +139,7 @@ It returns a single `Transport` that executes middlewares left-to-right, with th
 - Inspect or modify the `ResponseContext` returned by `next()` (response transformation)
 - Short-circuit by returning a `ResponseContext` without calling `next()`
 
-**Guard:** calling `next()` more than once within the same middleware throws an error. This prevents accidental double-dispatch.
+**Guard:** calling `next()` again while a previous call is still in flight throws (`next() called multiple times`) — two responses must never race through one chain. A *settled* call may be re-invoked: sequential re-entry re-runs the downstream chain, which is the retry middleware's contract.
 
 ### Pipeline Order
 

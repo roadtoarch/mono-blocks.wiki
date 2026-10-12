@@ -2,10 +2,16 @@
 type: Architecture
 title: Routing Architecture
 description: File-based route tree, auth guard layout, post-login redirect flow, session storage helpers
-last_updated: '2026-09-04'
+last_updated: '2026-10-11'
 ---
 
 # Routing Architecture
+
+> **Superseded for new work.** This page is a snapshot of the auth app
+> (`frontend_old`) as of 2026-09-04. The full routing documentation baseline —
+> both frontend apps, conventions guide, reference inventory, migration guide,
+> and planned features — lives under
+> [Routing Documentation](Routing-Index).
 
 File-based routing powered by [TanStack Router](https://tanstack.com/router) v1.x with auto-generated route tree. All routes live under `src/routes/` — each file (or directory with index files) maps to a URL path.
 
@@ -32,13 +38,13 @@ graph TD
 
 ### `__root.tsx` — Root Route
 
-Creates the root TanStack Router route with three critical pieces of behavior:
+Creates the root TanStack Router route with two pieces of behavior:
 
-**Page title sync** — reads matched routes on every navigation and sets the browser tab title.
+**No page-title sync.** Despite earlier claims on this page, `__root.tsx` contains no `matches` scan or title update — the only title logic in the app is `document.title = tenant.displayName` in `main.tsx` (set once at boot). Per-route titles are tracked in [Head and Doc-Title Sync](Routing-Planned-Head-Doc-Title-Sync).
 
 **notFoundComponent: NotFoundFallback** — Auth-aware 404 handler:
-- Unauthenticated user sees Keycloak sign-in flow.
-- Authenticated user sees "Content Not Found" tile inside `<Layout>` wrapper for visual consistency.
+- Unauthenticated user sees Keycloak sign-in flow (`signinRedirect()`).
+- Authenticated user sees the branded `NotFoundPage` wrapped in the AppShell (Feature #8 — the fallback supplies the shell itself because an explicit `throw notFound()` unmounts the matched subtree; see [Catch-All Branded 404](Routing-Planned-Catch-All-404)). Unknown URLs hit the `_authenticated/$.tsx` catch-all inside the shell instead of reaching this fallback.
 
 **Global auth event listener** — listens for `auth:unauthorized` events dispatched when API calls return 401:
 
@@ -54,29 +60,21 @@ sequenceDiagram
     Root->>KC: signinRedirect()
 ```
 
-### `router.tsx` — Router Singleton
+### `router.tsx` — Router Factory
+
+`frontend_old/src/router.tsx` exports a **factory**, not a singleton, and sets **no defaults** (no `defaultPendingComponent`, `defaultErrorComponent`, or `defaultPreload` — verified 2026-10-09):
 
 ```typescript
 import { createRouter } from '@tanstack/react-router';
 import { routeTree } from './routeTree.gen';
-import { router } from './router';
 
-export const router = createRouter({
-  routeTree,
-  defaultPendingComponent: () => <Loading withOverlay />,
-  defaultErrorComponent: ({ error }) => (
-    <Layout>
-      <div style={{ padding: '2rem', textAlign: 'center' }}>
-        <h1>Error</h1>
-        <pre>{error.message}</pre>
-      </div>
-    </Layout>
-  ),
-});
+export const createAppRouter = () => {
+  return createRouter({ routeTree });
+};
 
 declare module '@tanstack/react-router' {
   interface Register {
-    router: typeof router;
+    router: ReturnType<typeof createAppRouter>;
   }
 }
 ```
@@ -119,9 +117,9 @@ This is a pathless layout route (`_` prefix denotes a layout route in TanStack R
 
 **Pathname persistence** uses `useRouterState({ select: s => s.location })` to read the current path. Skips persistence when already on `/login` to prevent overwriting the real intent URL with the login endpoint itself.
 
-### `redirectStorage.ts` — Session Storage Helpers
+### `-redirectStorage.ts` — Session Storage Helpers
 
-Portable utility copied from nr-waste-plus. Three pure functions wrapping `sessionStorage`:
+Portable utility copied from nr-waste-plus. The file name is **dash-prefixed** so TanStack Router's file-based codegen skips it — it lives in `src/routes/` but generates no route. Three pure functions wrapping `sessionStorage`:
 
 ```typescript
 persistRedirectUrl(url: string)   // Write the pre-login URL
@@ -164,9 +162,9 @@ sequenceDiagram
 
 | Scenario | Behavior |
 |---|---|
-| Route not found (404) | `NotFoundFallback` component in `__root.tsx` — unauthenticated → Keycloak, authenticated → content-not-found tile in `<Layout>` |
-| Unhandled JS error | `defaultErrorComponent` in `router.tsx` — renders error message inside `<Layout>` |
-| Loading spinner | `defaultPendingComponent` in `router.tsx` — global `<Loading withOverlay>` during pending route loaders |
+| Route not found (404) | Unknown URL → `_authenticated/$.tsx` catch-all → branded `NotFoundPage` inside the AppShell. Explicit `throw notFound()` → `NotFoundFallback` in `__root.tsx` — unauthenticated → Keycloak, authenticated → same branded page, shell supplied by the fallback |
+| Unhandled JS error | No global handler — `router.tsx` sets no `defaultErrorComponent` (gap tracked in [Routing Migration Guide](Routing-Migration-Guide)) |
+| Loading spinner | No router-level pending component; pages render their own `Loading withOverlay` |
 | 401 from backend API | Dispatched `auth:unauthorized` event → caught by root route's `useEffect` → `signinRedirect()` re-authenticates |
 
 ## Design Decisions

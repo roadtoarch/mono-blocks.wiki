@@ -8,3 +8,4 @@ Guides, tooling references, and workflow documentation for developing against th
 | [Tenant Onboarding](Tenant-Onboarding) | Workflow for onboarding new tenants: discovery, visual identity generation, configuration, integration |
 | [Tools](Tools) | Developer tools and CLI utilities |
 | [Realm Information](Realm-Info) | List of realms, roles and users |
+| [Routing Documentation](Routing-Index) | TanStack Router baseline: both frontend apps, file-based conventions, nr-waste-plus reference inventory, migration guide, planned features |
