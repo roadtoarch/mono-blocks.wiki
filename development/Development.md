@@ -9,3 +9,4 @@ Guides, tooling references, and workflow documentation for developing against th
 | [Tools](Tools) | Developer tools and CLI utilities |
 | [Realm Information](Realm-Info) | List of realms, roles and users |
 | [Routing Documentation](Routing-Index) | TanStack Router baseline: both frontend apps, file-based conventions, nr-waste-plus reference inventory, migration guide, planned features |
+| [Table Documentation](Table-Index) | TableResource baseline: typed config-opt-in table, shipped-feature reference, ListPage integration, known issues with status lines |

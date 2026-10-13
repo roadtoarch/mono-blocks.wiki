@@ -1,5 +1,9 @@
 # Development Update Log
 
+## 2026-10-12
+
+* **Creation**: Added the [Table](/development/table/index.md) documentation baseline — TableResource architecture overview, shipped-feature reference, ListPage integration guide, and four known issues with status lines; mirrors the routing baseline's conventions (stable filenames, `// Wiki:` pointer doctrine documented as pending, machine index/log, no OKF)
+
 ## 2026-10-09
 
 * **Creation**: Added the [Routing](/development/routing/index.md) documentation baseline — overview, file-based routing guide, current inventories for `frontend` and `frontend_old`, nr-waste-plus reference inventory, code-based → file-based migration guide, and 15 planned-feature stubs
