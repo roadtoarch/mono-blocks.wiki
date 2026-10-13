@@ -27,8 +27,11 @@ wiki path. All paths below are under `frontend_old/src/`.
 ```tsx
 // routes/__root.tsx — evaluated at build time; never under vitest
 const ShowDevtools =
-  import.meta.env.DEV && import.meta.env.MODE !== 'test' ? lazy(() => import('../devtools')) : null;
+  import.meta.env.DEV && import.meta.env.MODE !== 'test' ? lazy(() => import('../DevTools')) : null;
 ```
+
+The mount comment beside it records the naming: `src/DevTools.tsx` —
+same flat-module shape as the reference app.
 
 Rendered inside **both** root render branches — `RootRoute` (next to
 `<Outlet />`) and `NotFoundFallback` (inside the AppShell it supplies):
@@ -40,7 +43,7 @@ wraps the lazy component in `<Suspense fallback={null}>`.
 Two gates, both load-bearing:
 
 - `import.meta.env.DEV` → in a production build the ternary is `null`
-  and `../devtools` is no longer a module-graph edge — the shell and the
+  and `../DevTools` is no longer a module-graph edge — the shell and the
   stock panels cannot be bundled even accidentally.
 - `MODE !== 'test'` → under vitest `DEV` is **true**, so a DEV-only gate
   would have mounted the dock inside every existing full-router test
@@ -49,13 +52,19 @@ Two gates, both load-bearing:
 
 ### Three panels, one v2 shell
 
-`src/devtools/index.tsx` (default export `NrDevtools`) is the whole dock:
+`src/DevTools.tsx` (default-exported `DevTools` FC) is the whole dock:
 the `TanStackDevtools` shell from the v2 `@tanstack/react-devtools`
 package — `config={{ position: 'bottom-right', hideUntilHover: true }}`
-— and a `plugins` array. The custom panel is `defaultOpen`.
+— and a `plugins` array. The module mirrors the reference app's
+`src/DevTools.tsx` by name and flat shape (deviation 3); its JSDoc
+records both deltas — the mount site (`__root`, not `App`) and the
+router shape: the reference imports a router **singleton** from its
+route tree, this app builds routers via the `createAppRouter` factory,
+so the dock reads the instance from context (`useRouter()`) where it
+stands. The custom panel is `defaultOpen`.
 
 ```tsx
-// devtools/index.tsx — the plugins-array pattern exactly as upstream documents it
+// DevTools.tsx — the plugins-array pattern exactly as upstream documents it
 const router = useRouter();
 return (
   <TanStackDevtools
@@ -116,12 +125,16 @@ shape the live menu resolves through ancestor walks.
 
 ### The verdicts builder — the anti-drift guarantee
 
-`devtools/registryVerdicts.ts` mirrors `buildNavEntries`' filters
+`routes/-registryVerdicts.ts` mirrors `buildNavEntries`' filters
 **exactly** by importing the registry's own helpers rather than
-reimplementing them:
+reimplementing them. It lives in `routes/` as a dash-prefixed
+route-adjacent helper — the same non-route convention as `-nav.ts` —
+and its colocated `-registryVerdicts.unit.test.ts` is codegen-invisible
+twice over: the hyphen prefix and the `routeFileIgnorePattern` for
+`*.unit.test.*` files.
 
 ```ts
-// devtools/registryVerdicts.ts
+// routes/-registryVerdicts.ts
 import { hasRole } from '../auth/roles';
 import { inheritFlag, requiredRoles } from '../components/layouts/useNavEntries';
 import { isFeatureEnabled } from '../tenant/useFeature';
@@ -213,18 +226,33 @@ leaking into app CSS.
    enhanced console piping). It rewrites the module graph in dev —
    nothing the three panels need. Recorded here as the optional future
    devDependency if source inspection is ever wanted; not installed.
-3. **The mount gate adds `MODE !== 'test'` to `DEV`.** Under vitest
-   `import.meta.env.DEV` is true, so a DEV-only gate would have mounted
-   the dock inside every existing full-router test render — the original
-   plan's mount sketches never addressed the test environment. The MODE
-   clause is what kept the pre-existing 304 tests rendering unchanged:
-   zero edits to any existing test file.
+3. **Reference-parity, four micro-deviations.** `src/DevTools.tsx` mirrors
+   the reference app's `src/DevTools.tsx` by name and flat-module shape on
+   purpose; everything else differs deliberately:
+
+   - **Mount site** — the reference lazily mounts the dock in `App`; this
+     app mounts it in `routes/__root.tsx`, because the route-tree root IS
+     the app root here and BOTH root render branches (`RootRoute` and
+     `NotFoundFallback`) must mount the dock to survive subtree
+     replacement.
+   - **Test gate** — the reference guards with `import.meta.env.DEV`
+     alone; vitest sets `DEV` true, so this app adds `MODE !== 'test'`,
+     which is what kept the pre-existing 304 tests rendering unchanged
+     (zero edits to any existing test file).
+   - **Panel variants** — the dock uses the inline `Panel` exports of
+     both stock integrations instead of the reference's floating
+     `TanStackRouterDevtools`/`ReactQueryDevtools` wrappers: inside the
+     v2 shell the dock itself owns the floating chrome, so the panel
+     exports are the right shape.
+   - **`defaultOpen: true`** on the NR plugin — the reference keeps every
+     plugin closed by default; ours opens the custom one so the routing
+     verdicts are discoverable without tab-hunting.
 
 ## Tests (+14 → 318/318, 47 files)
 
 | File | Tests | What it proves |
 |---|---|---|
-| `devtools/registryVerdicts.unit.test.ts` | 6 | Pure axis matrix through the live filter's own helpers: public unflagged route online passes all three axes (exact `AxisVerdict[]`); flag off fails ONLY the flag axis; inherited roles report `denied (needs ADMIN)`; `offlineOnly` flips verdict with connectivity (online fail, offline pass); plain routes fail offline while `offlineReady` passes; verdicts sort by declared order regardless of tree order |
+| `routes/-registryVerdicts.unit.test.ts` | 6 | Pure axis matrix through the live filter's own helpers: public unflagged route online passes all three axes (exact `AxisVerdict[]`); flag off fails ONLY the flag axis; inherited roles report `denied (needs ADMIN)`; `offlineOnly` flips verdict with connectivity (online fail, offline pass); plain routes fail offline while `offlineReady` passes; verdicts sort by declared order regardless of tree order |
 | `pages/TanStackNrRouteDevtoolsPanel/index.unit.test.tsx` | 5 | The real route tree rendered at `/devtools` (RouterProvider, memory history): *renders tenant context and live connectivity* awaits the PANEL's own `Tenant & context` as the mount signal — the code-split page commits after the shell — then asserts banner, ONLINE, ADMIN, and the double `test` (subdomain === tenantId); real-tree verdicts — Users granted, Outbox `connectivity: offline-only ✗`, exactly one failing route in the tree; the matches section shows the `/devtools` branch itself (root → auth → devtools, all `success`); recorder + queue sections update live from both stores; and **no `Devtools` label appears among the verdicts** — the route stays invisible to the menu |
 | `telemetry/telemetryRecorder.unit.test.ts` | 3 | Ring keeps the last 25 of 30, evicting oldest-first; snapshot identity is stable between sends, changes on send, and unsubscribe detaches; sends delegate to `console.debug('[telemetry]', …)` and `clear()` empties the ring |
 
@@ -232,9 +260,9 @@ leaking into app CSS.
 
 | File | Key symbols |
 |---|---|
-| `devtools/index.tsx` | default `NrDevtools` (the lazy mount target) — `TanStackDevtools` shell, `config` bottom-right + `hideUntilHover`, three plugins; stock Router panel fed `router` explicitly |
-| `devtools/registryVerdicts.ts` | `buildRegistryVerdicts(routes, roles, tenant, isOnline)`, `NavVerdict`, `AxisVerdict` — imports `requiredRoles`/`inheritFlag`/`isFeatureEnabled` |
-| `pages/TanStackNrRouteDevtoolsPanel/index.tsx` | `TanStackNrRouteDevtoolsPanel` — context router (`useRouter`), lifecycle `bump` effect, five sections, `safeJson`, `staticDataSummary` |
+| `DevTools.tsx` (src root, outside `routes/`) | default `DevTools` FC (the lazy mount target) — `TanStackDevtools` shell, `config` bottom-right + `hideUntilHover`, three plugins; stock Router panel fed `router` explicitly; flat name/shape parity with the reference app's module |
+| `routes/-registryVerdicts.ts` | `buildRegistryVerdicts(routes, roles, tenant, isOnline)`, `NavVerdict`, `AxisVerdict` — imports `requiredRoles`/`inheritFlag`/`isFeatureEnabled`; dash prefix = non-route helper sibling of `-nav.ts` |
+| `pages/TanStackNrRouteDevtoolsPanel/index.tsx` | `TanStackNrRouteDevtoolsPanel` — context router (`useRouter`), lifecycle `bump` effect, five sections, `safeJson`, `staticDataSummary`; imports the verdicts builder from `routes/-registryVerdicts` |
 | `routes/_authenticated/devtools.tsx` | `/devtools` route — `pageHead('Route Devtools')`, `beforeLoad` production `notFound()` guard, no `staticData.nav` |
 | `telemetry/telemetryRecorder.ts` | `telemetryRecorder` — `TelemetryTransport & { subscribe, getSnapshot, clear }`, `LIMIT = 25`, `consoleTransport` delegation |
 | `routes/__root.tsx` | `ShowDevtools` gate constant; dock rendered in `RootRoute` AND `NotFoundFallback` under `Suspense` |
@@ -260,17 +288,29 @@ eight pointers.
 - The one devtools-named chunk (`devtools-<hash>.js`) is the **guarded
   `/devtools` route page** — the thin inspector, which imports only app
   modules (stores, verdicts, recorder) and no devtools package. In
-  production its `beforeLoad` throws `notFound()` before first render.
+  production its `beforeLoad` throws `notFound()` before the panel chunk
+  is ever awaited — dead on arrival behind the branded fallback.
 - 318/318 green across 47 files including every pre-existing test, with
-  no existing test file edited.
+  no existing test file edited; the shell-symbol audit was re-run after
+  the reference-parity move (`src/devtools/` → `src/DevTools.tsx` +
+  `routes/-registryVerdicts.ts`) with the same zero-hit result.
+- Dev-server runtime smoke: the dock module, the inspector page, the
+  `/devtools` route wiring, and `__root.tsx` all transform HTTP 200
+  through Vite's import analysis — runtime resolution is proven, not
+  just type-checked.
 
 ## Conventions Established
 
+- **The dock module mirrors the reference app's `src/DevTools.tsx` by
+  name and shape** — deliberate conversion parity: when nr-waste-plus
+  adopts file-based routing, only the router-singleton → factory/context
+  mount differs (its JSDoc records both deltas, and deviation 3 lists the
+  four micro-deviations).
 - **The verdicts builder shares the live filter's helpers — never
   re-implements them.** If a future filter axis lands in
   `useNavEntries` (a locale axis, a schedule window, anything), extend
-  `registryVerdicts` in the SAME change; the inspector and the menu must
-  remain one filter with visible reasoning.
+  `-registryVerdicts.ts` in the SAME change; the inspector and the menu
+  must remain one filter with visible reasoning.
 - **Dev-only UI gates twice and lazy-imports once** — `DEV &&
   MODE !== 'test'` at the mount constant plus `lazy(() => import(...))`,
   verified by grepping the actual build output rather than trusting
