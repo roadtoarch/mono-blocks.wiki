@@ -121,8 +121,8 @@ if (isOnline ? offlineOnly : !(inheritFlag(route, 'offlineReady') || offlineOnly
 }
 ```
 
-Net effect on the live tree: online an ADMIN sees Dashboard + Users;
-offline the menu is exactly `['Outbox']`.
+Net effect on the live tree: online, a flag-on ADMIN sees Dashboard +
+Users; offline, the menu is exactly `['Outbox']`.
 
 ### 4. Offline mutations queue at the transport layer
 
