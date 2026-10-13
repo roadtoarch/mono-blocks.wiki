@@ -32,13 +32,16 @@ pointers too.
 | [Catch-All Branded 404](Routing-Planned-Catch-All-404) | In-shell `$.tsx` catch-all + AppShell-supplying root fallback; one branded `NotFoundPage` — shipped and tested |
 | [Side-Nav Registry](Routing-Planned-Side-Nav-Registry) | `staticData` nav metadata projected from `router.routesById`; inherited roles + fail-closed flag filter — shipped and tested |
 | [Scroll Restoration](Routing-Planned-Scroll-Restoration) | Router option (v1.170 — component deprecated); fresh navigations start at the top, Back restores the offset — shipped and tested |
+| [Breadcrumbs](Routing-Planned-Breadcrumbs) | `matches`-derived trail from `staticData.breadcrumb`; Carbon nesting without nested anchors, single-crumb hiding — shipped and tested |
+| [Intent-Based Preloading](Routing-Planned-Intent-Preloading) | `defaultPreload: 'intent'` + 30s reuse window; loader warmed on hover, clicked navigation resolves from the query cache — shipped and tested |
+| [ViewTransition Page Transitions](Routing-Planned-View-Transition-Page-Transitions) | `defaultViewTransition` router option with a `types` decision function; two-layer reduced-motion, auth-handoff opt-out — shipped and tested |
+| [Route-Change Telemetry](Routing-Planned-Route-Telemetry) | Typed lifecycle events with keyed `onBeforeNavigate`→`onRendered` timing; one event per settled href, pathnames-only payload — shipped and tested |
+| [Offline and PWA Route Gating](Routing-Planned-Offline-PWA-Route-Gating) | Connectivity store + pathless `_offline` gate; transport-level mutation queue with ordered replay; hand-rolled `sw.js` + manifest — `vite-plugin-pwa` remains forbidden — shipped and tested |
 
 ## Planned — Framework Features
 
+All fifteen planned features have shipped — the series is complete. New
+stubs land here in this row format:
+
 | Entry | Description |
 |---|---|
-| [Offline and PWA Route Gating](Routing-Planned-Offline-PWA-Route-Gating) | Connectivity sub-layout; hand-rolled service worker — `vite-plugin-pwa` is obsolete, do not use |
-| [Breadcrumbs](Routing-Planned-Breadcrumbs) | Breadcrumb trail derived from route matches |
-| [Intent-Based Preloading](Routing-Planned-Intent-Preloading) | `defaultPreload: 'intent'` with per-route opt-out |
-| [ViewTransition Page Transitions](Routing-Planned-View-Transition-Page-Transitions) | `<ViewTransition>` animations honoring `prefers-reduced-motion` |
-| [Route-Change Telemetry](Routing-Planned-Route-Telemetry) | Router subscription emitting navigation events |

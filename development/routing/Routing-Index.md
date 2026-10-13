@@ -37,4 +37,4 @@ migrate it into `frontend_old`, and one stub per planned feature. Start with
 
 | Entry | Description |
 |---|---|
-| [Planned Features Index](Routing-Planned-Index) | RBAC, redirect hardening, route loaders, error components, head/doc-title sync, feature flags, validateSearch, catch-all 404, side-nav registry, and scroll restoration implemented; 5 planned features, all landing in `frontend_old` |
+| [Planned Features Index](Routing-Planned-Index) | RBAC, redirect hardening, route loaders, error components, head/doc-title sync, feature flags, validateSearch, catch-all 404, side-nav registry, scroll restoration, breadcrumbs, intent preloading, view transitions, route telemetry, and offline/PWA route gating — all fifteen implemented, none remaining; the series landed entirely in `frontend_old` |

@@ -1,20 +1,22 @@
 ---
 type: Reference
 title: Routing Inventory — frontend_old
-description: Current routing state of the auth app — OIDC guard layout, public-only landing, redirect storage, auth-aware 404, tenant feature flags
-last_updated: '2026-10-11'
+description: Current routing state of the auth app — OIDC guard layout, public-only landing, redirect storage, auth-aware 404, tenant feature flags, route telemetry, offline mutation queue and hand-rolled PWA shell
+last_updated: '2026-10-12'
 ---
 
 # Routing Inventory — frontend_old
 
 > **Framing:** this app is the **single implementation target** for all
 > routing features — auth/RBAC (already present) plus every framework feature
-> on the [planned stubs](Routing-Planned-Index). It doubles as the reference
-> codebase for converting nr-waste-plus. Everything below is current state;
-> expect it to grow feature by feature.
+> from the [planned stubs](Routing-Planned-Index). It doubles as the reference
+> codebase for converting nr-waste-plus. Everything below is current state:
+> the fifteen-feature routing series completed with offline/PWA route gating
+> (Feature #15).
 
 The auth app (`frontend_old/`) owns every authentication-related routing
-behavior in mono-blocks. All files cited below live in `frontend_old/src/`.
+behavior in mono-blocks. All files cited below live in `frontend_old/src/`
+unless marked otherwise.
 
 ## Router Setup
 
@@ -29,27 +31,47 @@ export const createAppRouter = (context: AppRouterContext) =>
     defaultPendingComponent: () => <Loading withOverlay description="Loading…" />,
     defaultPendingMs: 250,
     defaultPendingMinMs: 300,
+    defaultPreload: 'intent',
+    defaultPreloadStaleTime: 30_000,
+    defaultViewTransition: { types: viewTransitionTypes },
   });
 ```
 
 Router context carries `{ queryClient }` (declared in `routerContext.ts`,
 attached via `createRootRouteWithContext` on the root route), the global
 pending defaults are set, `defaultErrorComponent` is
-`GlobalErrorPage`, and scroll restoration is on via `scrollRestoration: true`
+`GlobalErrorPage`, scroll restoration is on via `scrollRestoration: true`
 (Feature #10 — browser Back/Forward restores the previous offset; fresh
-navigations start at the top). The optional `tenant` field (since Head/Doc-Title
+navigations start at the top), and intent preloading is on via
+`defaultPreload: 'intent'` with a 30s reuse window (Feature #12 — hovering a
+`Link` warms its route's loader; the clicked navigation resolves from the
+query cache), and view transitions are on via
+`defaultViewTransition: { types: viewTransitionTypes }` (Feature #13 — path
+navigations cross-fade via `document.startViewTransition` where the browser
+supports it; reduced-motion and search/hash-only changes swap instantly). The
+optional `tenant` field (since Head/Doc-Title
 Sync)
 feeds the tenant-aware base document title through `match.context` in each
-route's `head()`. `defaultPreload` remains absent — verified by grep across
-`src/`.
+route's `head()`.
 
 `main.tsx` resolves the tenant **before** mounting:
 
 ```text
 resolveTenant() → applyTenantTheme/applyTenantTypography → createOidcConfig(tenant)
-→ setDefaultTokenProvider(...) → createAppRouter({ queryClient })
+→ setDefaultTokenProvider(...) → createAppRouter({ queryClient, tenant })
+→ attachRouteTelemetry(router, { tenant: tenant.subdomain })
+→ registerServiceWorker() · replayPending(defaultQueueStore, createFetchSender(tokenProvider))
+  · startReplayOnReconnect(defaultQueueStore, sender)
 → render: TenantProvider → AuthProvider → QueryClientProvider → RouterProvider
 ```
+
+The telemetry attach sits between the factory and the render — outside React,
+so the initial navigation is observed too (Feature #14 — route telemetry;
+see [Route-Change Telemetry](Routing-Planned-Route-Telemetry)). The offline
+block sits between telemetry and render — all three calls fire-and-forget,
+and the replay sender reuses the same `tokenProvider` const as the API
+pipeline (Feature #15 — see [Offline and PWA Route
+Gating](Routing-Planned-Offline-PWA-Route-Gating)).
 
 `resolveTenant` (`tenant/resolveTenant.ts`) reads `/tenants.json` and maps
 `*.localhost` subdomains to tenant configs.
@@ -57,7 +79,8 @@ resolveTenant() → applyTenantTheme/applyTenantTypography → createOidcConfig(
 ## Route Files
 
 Folder-based nesting under one pathless auth layout — each layout file sits
-beside its same-named folder, with a nested pathless role layout (`_admin`).
+beside its same-named folder, with nested pathless layouts: `_admin` (roles)
+and `_offline` (connectivity).
 Since the pages split, page-bearing route files are thin wiring
 (`createFileRoute` + options + page import, 9–45 lines); page HTML lives in
 `src/pages/`:
@@ -69,14 +92,24 @@ Since the pages split, page-bearing route files are thin wiring
 | `routes/_authenticated.tsx` | Pathless auth-guard layout wrapping `AppShell` + `Outlet` (component inline) |
 | `routes/_authenticated/dashboard.tsx` | Dashboard wiring — `staticData.nav` (Dashboard, Home, order 10) + loader + `component: DashboardPage` |
 | `routes/_authenticated/_admin.tsx` | Pathless ADMIN role layout (redirects denials to `/unauthorized`), component inline; `REQUIRED_ROLES` also feeds `staticData.roles` |
-| `routes/_authenticated/_admin/users.tsx` | Section layout — flag-gated `beforeLoad` (fail-closed `notFound()` on `FEATURES.USER_MANAGEMENT`) + `<Outlet />` (URL `/users`); `staticData` declares the Users nav entry and the same flag |
+| `routes/_authenticated/_admin/users.tsx` | Section layout — flag-gated `beforeLoad` (fail-closed `notFound()` on `FEATURES.USER_MANAGEMENT`) + `<Outlet />` (URL `/users`); `staticData` declares the Users nav entry, the same flag, and the `Users` breadcrumb label |
 | `routes/_authenticated/_admin/users/index.tsx` | Users list wiring — 45 lines: `validateSearch` schema + `loaderDeps` + `deps`-based loader + `errorComponent` + `head` + `component: UsersPage` (route id `…/users/`) |
-| `routes/_authenticated/_admin/users.invite.tsx` | Invite wiring — 9 lines, `component: InviteUserPage` (URL `/users/invite`) |
+| `routes/_authenticated/_admin/users.invite.tsx` | Invite wiring — 9 lines, `component: InviteUserPage` (URL `/users/invite`); `staticData.breadcrumb: 'Invite user'` |
 | `routes/_authenticated/unauthorized.tsx` | Access-denied wiring — `component: UnauthorizedPage`, outside the role gate |
 | `routes/_authenticated/$.tsx` | Splat catch-all (id `/_authenticated/$`) — unknown authenticated URLs render the branded `NotFoundPage` inside the AppShell; static routes outrank it |
+| `routes/_authenticated/_offline.tsx` | Pathless connectivity gate — `beforeLoad` redirects online users to `/dashboard` (`replace`); one `OFFLINE_ONLY` const feeds both the gate and `staticData.offlineOnly`; component inline |
+| `routes/_authenticated/_offline/outbox.tsx` | `/outbox` wiring — nav entry (Outbox, `CloudUpload`, order 30) + `pageHead` title; `offlineOnly` is **not** re-declared, it inherits from the gate |
 | `routes/-redirectStorage.ts` | Non-route helper (dash prefix keeps it out of codegen) |
 | `routes/-loaderRedirect.ts` | Non-route helper — HTTP 401 → redirect for route loaders (dash prefix) |
-| `routes/-nav.ts` | Non-route helper — `RouteNavMeta`/`NavMenuItem`/`FeatureFlagName` types + `StaticDataRouteOption` augmentation (`nav`/`roles`/`featureFlag`) for the side-nav registry |
+| `routes/-nav.ts` | Non-route helper — `RouteNavMeta`/`NavMenuItem`/`FeatureFlagName` types + `StaticDataRouteOption` augmentation (`nav`/`breadcrumb`/`roles`/`featureFlag`/`offlineOnly`/`offlineReady`) for the side-nav registry, breadcrumbs, and the connectivity filter |
+| `telemetry/routeTelemetry.ts` | Non-route module (outside `routes/`) — `attachRouteTelemetry` on typed lifecycle events: keyed `onBeforeNavigate`→`onRendered` timing, href dedupe, one `route_change` per settled destination, pathnames-only payload via pluggable `TelemetryTransport` (console stub); colocated unit test (Feature #14) |
+| `offline/onlineStore.ts` | Non-route module — connectivity store outside React: `navigator.onLine` init, window `online`/`offline` listeners with change-only notification, `useOnlineMode` via `useSyncExternalStore`; `beforeLoad` reads `getState()` synchronously |
+| `offline/queueStore.ts` | Non-route module — mutation queue: `QueueItem` (url/baseURL/method/params/data/queuedAt — **never headers**); memory core with cached-snapshot identity; IndexedDB store with live mirror + hydrate-once guard; `defaultQueueStore` picks IDB where present, memory otherwise |
+| `offline/replay.ts` | Non-route module — `createFetchSender` (plain fetch, re-minted bearer — bypasses the pipeline on purpose), `replayPending` (capture order, first failure stops the drain), `startReplayOnReconnect` (OFFLINE → ONLINE transitions only) |
+| `offline/registerServiceWorker.ts` | Non-route module — one failure-tolerant `registerServiceWorker()` call; swallowed rejections; returns success |
+| `http/middlewares/offline.ts` | Offline capture middleware — **first in `standardStack`** (before auth spends a token fetch): online → pass-through; offline safe methods → pass through (reads fail loudly); offline mutations → queue + synthetic `202` with `meta.offlineQueued` |
+| `public/sw.js` | (in `public/`) hand-rolled service worker — shell precache, navigations network-first with shell fallback, same-origin assets network-first cache-fill, non-GET/cross-origin untouched, activate purges old caches, `skipWaiting`; the `pwaAssets` test asserts it stays plugin-free |
+| `public/manifest.json` | (in `public/`) static installable metadata — name, `/` start_url + scope, `standalone`, two SVG icons; deliberately **no** `theme_color` (tenant colors are runtime); linked from `index.html` |
 
 ## Pages
 
@@ -90,6 +123,7 @@ Page components live beside their colocated tests, one folder each:
 | `pages/InviteUserPage/index.tsx` | Invite form (exported component) |
 | `pages/UnauthorizedPage/index.tsx` | Access-denied tile; colocated test |
 | `pages/NotFoundPage/index.tsx` | Branded "Page not found" tile (tenant display name, dashboard link) — single UI for the catch-all and the root fallback; colocated test |
+| `pages/OfflineOutboxPage/index.tsx` | Offline-only queue view — `useSyncExternalStore` over the queue store directly (no loader, no network), injectable store prop; calm empty state, mutations oldest first; colocated test |
 
 ## The Auth Guard Layout
 
@@ -189,10 +223,29 @@ Each route declares `staticData.nav` (label, Carbon icon, order; presence
 is the visibility axis), and the hook projects **`router.routesById`**
 (the full registered tree — `matches` only holds the current branch, so it
 cannot back a menu) through `buildNavEntries`, filtering by the tenant
-flag (`isFeatureEnabled`) and by roles inherited from the enforcing
-layout's `staticData.roles`. `TopNavLayout` has no nav menu — documented
+flag (`isFeatureEnabled`), by roles inherited from the enforcing
+layout's `staticData.roles`, and — since Feature #15 — by connectivity:
+`isOnline` hides `offlineOnly` entries, offline keeps only
+`offlineReady || offlineOnly` (inherited through the parent chain like
+roles). On the live tree an offline ADMIN's menu is exactly `['Outbox']`.
+`TopNavLayout` has no nav menu — documented
 exemption. Full detail, including the doctrine and the deviation set:
-[Side-Nav Registry](Routing-Planned-Side-Nav-Registry).
+[Side-Nav Registry](Routing-Planned-Side-Nav-Registry) and
+[Offline and PWA Route Gating](Routing-Planned-Offline-PWA-Route-Gating).
+
+## Offline and PWA
+
+Feature #15 shipped the two-layer architecture the stub promised, exactly
+as decided: **route gating** — module-level `onlineStore` (outside React so
+`beforeLoad` reads it synchronously), the pathless `_offline` group whose
+`beforeLoad` redirects online users, and the registry's connectivity axis —
+and a **hand-rolled PWA shell** (`public/sw.js` + `public/manifest.json`,
+`vite-plugin-pwa` forbidden and test-enforced). Mutating requests captured
+offline live in the queue store (IndexedDB with memory fallback, headers
+never stored); replay drains in capture order through a plain-fetch sender
+that bypasses the middleware pipeline, stopping at the first failure. The
+Outbox page is the first child of the gate. Full detail:
+[Offline and PWA Route Gating](Routing-Planned-Offline-PWA-Route-Gating).
 
 ## Route Loaders
 
@@ -218,4 +271,11 @@ Global pending overlay: `defaultPendingComponent` (Carbon
 `defaultPendingMinMs: 300`. Global error boundary: `defaultErrorComponent` =
 `GlobalErrorPage` (`pages/GlobalErrorPage/index.tsx` — retry via router
 `reset`, dev-only stack trace), overridable per route (users sets its own).
-No `defaultPreload`.
+Intent preloading: `defaultPreload: 'intent'` +
+`defaultPreloadStaleTime: 30_000` (Feature #12 — hover warms the loader,
+click resolves from the query cache; the `preload: false` per-route opt-out
+seam is documented in the router comment, unused today). View transitions:
+`defaultViewTransition: { types: viewTransitionTypes }` (Feature #13 — the
+types function returns `[]` for path changes (browser default cross-fade),
+`false` for reduced-motion or search/hash-only changes; the post-OIDC
+landing→app redirect opts out per-navigation with `viewTransition: false`).

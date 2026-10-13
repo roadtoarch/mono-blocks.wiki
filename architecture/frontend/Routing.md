@@ -62,7 +62,7 @@ sequenceDiagram
 
 ### `router.tsx` — Router Factory
 
-`frontend_old/src/router.tsx` exports a **factory**, not a singleton, and sets **no defaults** (no `defaultPendingComponent`, `defaultErrorComponent`, or `defaultPreload` — verified 2026-10-09):
+`frontend_old/src/router.tsx` exports a **factory**, not a singleton. This snapshot's snippet is outdated — the factory now takes a context argument and sets the global defaults (`defaultPendingComponent`/`defaultPendingMs`/`defaultPendingMinMs`, `defaultErrorComponent`, `scrollRestoration: true`, `defaultPreload: 'intent'` with a 30s reuse window; verified 2026-10-12 — see [Routing Documentation](Routing-Index) for the current baseline):
 
 ```typescript
 import { createRouter } from '@tanstack/react-router';

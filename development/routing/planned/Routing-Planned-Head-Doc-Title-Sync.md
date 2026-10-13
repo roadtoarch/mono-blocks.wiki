@@ -140,6 +140,8 @@ pointers need updating too.
   same router context, extended by this feature
 - [File-Based Routing](File-Based-Routing) — per-route API table, dash-prefix
   rule
-- [Side-Nav Registry](Routing-Planned-Side-Nav-Registry) — the other
+- [Side-Nav Registry](Routing-Planned-Side-Nav-Registry) — one
   `staticData` consumer; shipped, projecting `router.routesById` (not
   `matches` — a menu needs the whole tree)
+- [Breadcrumbs](Routing-Planned-Breadcrumbs) — the third `staticData`
+  consumer; shipped, projecting `matches` (the current branch only)

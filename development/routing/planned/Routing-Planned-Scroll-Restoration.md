@@ -66,10 +66,11 @@ Two consequences matter for the auth app:
    spy (jsdom reports "not implemented" for real scrolling); actual browser
    QA of the users → invite → Back flow remains a listed manual verification
    step, not an automated one.
-4. **Stub step 5 (ViewTransition coordination) is deferred** to the future
+4. **Stub step 5 (ViewTransition coordination) is now moot.** The
    [ViewTransition](Routing-Planned-View-Transition-Page-Transitions)
-   feature, which owns when restoration runs relative to a transition
-   commit.
+   feature shipped as the browser's default cross-fade — no custom keyframes
+   delay the transition commit, so restoration runs on the same timeline as
+   before; there is no transition/restore ordering to reconcile.
 
 ## Tests (+2 → 256/256)
 
@@ -111,7 +112,8 @@ break those code pointers.
 - [Intent-Based Preloading](Routing-Planned-Intent-Preloading) — the other
   router-level option family (`defaultPreload`)
 - [ViewTransition Page Transitions](Routing-Planned-View-Transition-Page-Transitions) —
-  where the deferred transition/restore ordering lands
+  the shipped cross-fade transition; its default (non-commit-delaying)
+  animation leaves restoration ordering unchanged
 
 ## References
 

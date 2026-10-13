@@ -2,7 +2,7 @@
 type: Guide
 title: Routing Migration Guide
 description: Step-by-step conversion of the nr-waste-plus code-based TanStack Router tree into the mono-blocks file-based conventions, targeting frontend_old — registry to files, HOC guards to layouts and beforeLoad
-last_updated: '2026-10-10'
+last_updated: '2026-10-12'
 ---
 
 # Routing Migration Guide
@@ -33,7 +33,7 @@ registry as files, hardening helpers), not the identity provider.
 | `roles` (FAM any-of) | Shipped: single pathless `_admin` layout (`useRoles` + redirect); see RBAC page |
 | `withPublicOnly` | `beforeLoad` on `index.tsx` (landing): authenticated → `redirect('/dashboard')` |
 | `withFeatureFlag` | `throw notFound()` from `beforeLoad`, flag read from tenant config on router context |
-| `withOfflineSupport` | Connectivity hook + `_authenticated/_offline.tsx` pathless sub-layout |
+| `withOfflineSupport` | Shipped: `onlineStore` (outside React) + `_authenticated/_offline.tsx` pathless gate — `beforeLoad` redirect replaces the HOC's post-paint `useLayoutEffect` |
 | `withPersistentRedirect` | Existing landing restore in `index.tsx`, hardened with `getSafeRedirectTarget` |
 | `inTreePaths.ts` / `navigateInTree()` | **Delete entirely** — `Register` augmentation types `useNavigate` everywhere |
 | `lazyRouteComponent` + `withLazyLayout` | `autoCodeSplitting: true` — zero per-route code |
@@ -102,7 +102,7 @@ frontend_old/src/routes/
     ├── _admin.tsx              # ADMIN role gate (shipped — see RBAC page)
     ├── _admin/
     │   └── users.tsx        # flag-gated layout (shipped) → users/index.tsx
-    ├── _offline.tsx            # offline-only subtree (was withOfflineSupport)
+    ├── _offline.tsx            # offline-only subtree — shipped (was withOfflineSupport)
     └── search.tsx
 ```
 
@@ -165,21 +165,36 @@ like a missing page — same user-visible behavior as the reference
 
 ## Step 6 — Offline Support
 
-Replace `withOfflineSupport` with a connectivity-aware sub-layout under the
-auth layout:
+**Shipped** in `frontend_old`. `withOfflineSupport` became a
+connectivity-aware pathless sub-layout under the auth layout — the HOC's
+`useLayoutEffect` redirect (after first paint) replaced by a deterministic
+pre-render gate:
 
 ```typescript
 // frontend_old/src/routes/_authenticated/_offline.tsx
 export const Route = createFileRoute('/_authenticated/_offline')({
+  staticData: { offlineOnly: true },
   beforeLoad: () => {
-    if (onlineStore.getState().isOnline) throw redirect({ to: '/dashboard' });
+    if (onlineStore.getState().isOnline) {
+      throw redirect({ to: '/dashboard', replace: true });
+    }
   },
   component: () => <Outlet />,
 });
 ```
 
-Offline-only routes nest under it. Full delivery, including the hand-rolled
-service worker: [Planned Offline/PWA Route Gating](Routing-Planned-Offline-PWA-Route-Gating).
+Offline-only routes nest under it and inherit `offlineOnly`; the side nav
+filters entries by connectivity with the reference's own `getMenuEntries`
+rule. A converted app copies the rest of the queue layer too —
+`offline/onlineStore.ts` (the module-level store `beforeLoad` reads
+synchronously), `offline/queueStore.ts` (IndexedDB with memory fallback;
+headers never captured), `offline/replay.ts` (plain-fetch sender that
+bypasses the pipeline, ordered drain, first-failure stop),
+`http/middlewares/offline.ts` (first middleware in the stack), and the
+hand-rolled `public/sw.js` + `public/manifest.json` with
+`registerServiceWorker()` in `main.tsx` — no PWA plugin. Full delivery and
+the deviation set:
+[Offline and PWA Route Gating](Routing-Planned-Offline-PWA-Route-Gating).
 
 ## Step 7 — Delete `inTreePaths.ts`
 
@@ -207,11 +222,13 @@ Reference implementation and tests:
 
 ## Step 9 — Router Defaults and Context
 
-Context, the global pending defaults, and the global error boundary are
-**shipped** in `frontend_old/src/router.tsx` — `{ queryClient }` on context,
-`defaultPendingComponent` with `defaultPendingMs: 250` /
-`defaultPendingMinMs: 300`, and `defaultErrorComponent: GlobalErrorPage`
-(overridable per route). What this step still adds for a converted app:
+Context, the global pending defaults, the global error boundary, and intent
+preloading are all **shipped** in `frontend_old/src/router.tsx` —
+`{ queryClient }` on context, `defaultPendingComponent` with
+`defaultPendingMs: 250` / `defaultPendingMinMs: 300`,
+`defaultErrorComponent: GlobalErrorPage` (overridable per route), and
+`defaultPreload: 'intent'` with `defaultPreloadStaleTime: 30_000`. A
+converted app copies the same block:
 
 ```typescript
 export const createAppRouter = (context: AppRouterContext) =>
@@ -220,14 +237,19 @@ export const createAppRouter = (context: AppRouterContext) =>
     context,                 // shipped: { queryClient }; tenant/auth accessors come later
     defaultPendingComponent: () => <Loading withOverlay />,  // shipped
     defaultErrorComponent: GlobalErrorPage,  // shipped — per-route overrides optional
-    defaultPreload: 'intent', // planned
+    defaultPreload: 'intent',  // shipped — hover warms loaders; copy defaultPreloadStaleTime too
+    defaultPreloadStaleTime: 30_000,  // shipped
   });
 ```
 
 `main.tsx` already builds the `AuthProvider`; the QueryClient now flows into
 the factory, with an auth snapshot and the resolved tenant to follow when
 their features ship. `AppRouter.tsx`-style
-wrappers are unnecessary — `main.tsx` mounts `RouterProvider` directly.
+wrappers are unnecessary — `main.tsx` mounts `RouterProvider` directly. Route
+telemetry is **shipped** (Feature #14) and attaches in `main.tsx` between the
+factory call and the first render — `attachRouteTelemetry(router, { tenant:
+tenant.subdomain })`; a converted app copies that one line (typed lifecycle
+events, pathnames-only payload; see [Route-Change Telemetry](Routing-Planned-Route-Telemetry)).
 
 ## Step 10 — Side-Nav and Doc Titles
 
@@ -237,8 +259,9 @@ wrappers are unnecessary — `main.tsx` mounts `RouterProvider` directly.
   (`components/layouts/SideNavLayout.tsx`) consumes
   `components/layouts/useNavEntries.ts`, which projects the registered
   tree — `router.routesById`, not `matches` — and filters by inherited
-  roles and the tenant flag. Connectivity filtering is the one field left
-  for [Offline/PWA](Routing-Planned-Offline-PWA-Route-Gating). Full
+  roles, the tenant flag, and (shipped with Feature #15) connectivity —
+  the `offlineOnly`/`offlineReady` axis, the one field left over at the
+  registry's flip. Full
   delivery: [Side-Nav Registry](Routing-Planned-Side-Nav-Registry).
 - Doc titles are **shipped**: per-route `head:` using `pageHead(title,
   match.context)` (`routes/-head.ts`), `<HeadContent />` in the root route,
@@ -254,9 +277,11 @@ wrappers are unnecessary — `main.tsx` mounts `RouterProvider` directly.
 - [ ] `_authenticated.tsx` guard moved to `beforeLoad`; redirect persists path + search
 - [ ] `_admin` role layout (shipped); `/unauthorized` reachable outside the gate
 - [ ] Tenant-flag `beforeLoad` gates throwing `notFound()` — **shipped** (users section layout; fail-closed, see Route Feature Flags)
-- [ ] `_offline` sub-layout; `getSafeRedirectTarget` + `isOAuthCallback` ported into the restore path
+- [ ] `_offline` sub-layout — **shipped** (pathless `beforeLoad` gate, queue + ordered replay, hand-rolled `sw.js`/manifest; see Offline and PWA Route Gating); `getSafeRedirectTarget` — **shipped** (`-redirectStorage.ts`); `isOAuthCallback` deliberately **not** ported (see Redirect Hardening)
 - [ ] `inTreePaths.ts` deleted; no `as any` navigation casts remain
-- [ ] `createAppRouter` carries context (queryClient, tenant, auth) and router defaults
+- [ ] `createAppRouter` carries context (queryClient, tenant, auth) and router defaults — pending/error/preload options all shipped; copy the block incl. `defaultPreload: 'intent'` + `defaultPreloadStaleTime` (see Step 9)
+- [ ] `attachRouteTelemetry(router, { tenant })` in `main.tsx` — after `createAppRouter`, before the first render; one `route_change` per settled href, pathnames only — **shipped** (see Route-Change Telemetry)
 - [ ] Side-nav reads `staticData` via the registry — **shipped** (`router.routesById`, inherited roles, flag filter; see Side-Nav Registry); doc titles via `head:` — **shipped** (`match.context`, `<HeadContent />`; see Head/Doc-Title Sync)
+- [ ] Breadcrumb labels declared as `staticData.breadcrumb` on page routes; trail mounted once in the shell — **shipped** (`matches`-derived, single-crumb trails hidden; see Breadcrumbs)
 - [ ] Unit tests re-pointed: route files export `Route`, guards are now `beforeLoad` — test them as functions, not render cycles
 - [ ] Secondary consumer (`frontend/`) untouched

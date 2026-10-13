@@ -2,7 +2,7 @@
 type: Guide
 title: File-Based Routing
 description: How TanStack Router file-based routing works in mono-blocks — file naming, routeTree.gen.ts codegen, the Vite plugin, typed navigation, and per-route APIs
-last_updated: '2026-10-11'
+last_updated: '2026-10-12'
 ---
 
 # File-Based Routing
@@ -191,7 +191,14 @@ tenant resolution must finish before the tree mounts
 
 ```typescript
 export const createAppRouter = (context: AppRouterContext) =>
-  createRouter({ routeTree, context, scrollRestoration: true });
+  createRouter({
+    routeTree,
+    context,
+    scrollRestoration: true,
+    defaultPreload: 'intent',
+    defaultPreloadStaleTime: 30_000,
+    defaultViewTransition: { types: viewTransitionTypes },
+  });
 
 declare module '@tanstack/react-router' {
   interface Register {
@@ -219,9 +226,14 @@ export const Route = createRootRouteWithContext<AppRouterContext>()({ /* ... */ 
 Route hooks then read `context.queryClient.query(...)` without prop drilling.
 
 *Current state:* the factory passes `{ queryClient }` context, the global
-pending defaults, and `scrollRestoration: true` (router-level — scroll
+pending defaults, `scrollRestoration: true` (router-level — scroll
 restoration has no per-route option in v1.170, so it has no row in the
-per-route table below); the secondary consumer builds its router inline in
+per-route table below), intent preloading (`defaultPreload: 'intent'` +
+a 30s reuse window — hover warms the loader, the click resolves from the
+query cache), and view transitions (`defaultViewTransition: { types }` —
+the types function cross-fades path changes, skips reduced-motion and
+search/hash-only swaps, and per-navigation `viewTransition: false` opts the
+auth handoff out); the secondary consumer builds its router inline in
 `frontend/src/main.tsx` with `{ queryClient }` context already wired — see
 the [inventories](Routing-Overview).
 
@@ -241,14 +253,14 @@ with their [Planned Features](Routing-Planned-Index) stubs.
 |---|---|---|
 | `validateSearch` | Parse/validate query params — Standard Schema native (zod direct, **no adapter**); typed `useSearch()` in components, typed `search` in `Link` — live on the users index route | [Validate Search with Zod](Routing-Planned-Validate-Search-Zod) |
 | `loaderDeps` | Project validated search into the loader's `deps`; JSON-hashed into the match id, so a search change re-runs the loader — live on the users index route (loaders have **no** `search` field in this version) | [Validate Search with Zod](Routing-Planned-Validate-Search-Zod) |
-| `beforeLoad` | Runs before the loader — auth/role/flag gates, redirects, `throw notFound()` — live as the users section's feature-flag gate | [Route Feature Flags](Routing-Planned-Route-Feature-Flags), [RBAC Layouts](Routing-Planned-RBAC-Layouts) |
+| `beforeLoad` | Runs before the loader — auth/role/flag/connectivity gates, redirects, `throw notFound()` — live as the users section's feature-flag gate and the `_offline` group's connectivity redirect | [Route Feature Flags](Routing-Planned-Route-Feature-Flags), [RBAC Layouts](Routing-Planned-RBAC-Layouts), [Offline/PWA Gating](Routing-Planned-Offline-PWA-Route-Gating) |
 | `loader` | Fetch data before render; consumed in the page via `getRouteApi(...).useLoaderData()` | [Route Loaders](Routing-Planned-Route-Loaders) |
 | `pendingComponent` | Spinner shown while the loader is pending | [Route Loaders](Routing-Planned-Route-Loaders) |
 | `errorComponent` | Boundary for errors thrown in this route — live: `GlobalErrorPage` default, users route overrides | [Route Error Component](Routing-Planned-Route-Error-Component) |
 | `notFoundComponent` | Boundary for `throw notFound()` markers in this subtree — live on the root route: auth-aware fallback wrapping the branded `NotFoundPage` in the AppShell (thrown `notFound()` unmounts the matched subtree, so the fallback supplies its own shell) | [Catch-All 404](Routing-Planned-Catch-All-404) |
 | `head` | Declarative `<head>` meta/title from matched routes — live; router context arrives via **`match.context`** (no `context` prop), materialised by `<HeadContent />` in the root route | [Head / Doc-Title Sync](Routing-Planned-Head-Doc-Title-Sync) |
-| `staticData` | Per-route typed metadata — live for nav: `nav`/`roles`/`featureFlag` projected from `router.routesById` into the side-nav menu (breadcrumbs still planned) | [Side-Nav Registry](Routing-Planned-Side-Nav-Registry), [Breadcrumbs](Routing-Planned-Breadcrumbs) |
-| `preload` | Per-route opt-out/override of the router-level `defaultPreload` | [Intent Preloading](Routing-Planned-Intent-Preloading) |
+| `staticData` | Per-route typed metadata — live: `nav`/`roles`/`featureFlag` projected from `router.routesById` into the side-nav menu, joined there by the `offlineOnly`/`offlineReady` connectivity axis (inherited through the parent chain, like `roles`); `breadcrumb` projected from `matches` into the shell trail | [Side-Nav Registry](Routing-Planned-Side-Nav-Registry), [Breadcrumbs](Routing-Planned-Breadcrumbs), [Offline/PWA Gating](Routing-Planned-Offline-PWA-Route-Gating) |
+| `preload` | Per-route opt-out/override of the router-level `defaultPreload` — seam live (the router default shipped), unused: no heavy/one-shot route exists yet | [Intent Preloading](Routing-Planned-Intent-Preloading) |
 
 Execution order on every navigation:
 
@@ -284,6 +296,9 @@ __root.tsx                            # global listeners, notFoundComponent
         ├── dashboard.tsx             # → /dashboard, no role gate
         ├── unauthorized.tsx          # → /unauthorized, outside the role gate
         ├── $.tsx                     # splat catch-all → branded 404 inside the shell
+        ├── _offline.tsx              # connectivity gate (beforeLoad redirect)
+        ├── _offline/
+        │   └── outbox.tsx            # → /outbox — inherits offlineOnly
         └── _admin.tsx                # role layout — also pathless
             └── _admin/
                 ├── users.tsx         # flag-gated section layout (<Outlet />)
@@ -314,7 +329,8 @@ Because of `Register`:
 - `<Link to="/customers/$id" params={{ id }}>` — wrong paths fail `tsc`.
 - `useNavigate()({ to: '/dashboard', replace: true })`.
 - `useRouterState({ select: s => s.matches })` — matched route tree for
-  breadcrumbs, doc titles, and telemetry.
+  breadcrumbs and doc titles; route telemetry (Feature #14) reads the same
+  chain **outside React** via `router.state.matches` at event-emit time.
 
 This is the reason the reference app's `inTreePaths.ts` type union and
 `navigateInTree()` escape hatch are deleted during

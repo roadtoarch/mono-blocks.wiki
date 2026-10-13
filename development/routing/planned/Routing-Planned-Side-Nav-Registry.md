@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Side-Nav Registry
-description: Implemented route-driven side navigation in frontend_old — staticData nav metadata projected from router.routesById with inherited-role and fail-closed feature-flag filtering
+description: Implemented route-driven side navigation in frontend_old — staticData nav metadata projected from router.routesById with inherited-role, fail-closed feature-flag, and (since Feature #15) connectivity filtering
 last_updated: '2026-10-12'
 ---
 
@@ -63,10 +63,12 @@ staticData: { roles: REQUIRED_ROLES },
   `staticData.nav` is never a menu entry — guards, layouts, the splat, and
   the landing page stay out of the menu by declaring nothing.
 - **Projection** lives in `components/layouts/useNavEntries.ts`. The pure
-  `buildNavEntries(routes, roles, tenant)` filters (flag, then roles) and
-  sorts by `order`; the `useNavEntries` hook feeds it
-  `Object.values(router.routesById)` plus `useRoles()` and `useTenant()`.
-  `SideNavLayout` renders the result — its hardcoded link list and inline
+  `buildNavEntries(routes, roles, tenant, isOnline)` filters (flag, then
+  roles, then connectivity) and sorts by `order`; the `useNavEntries` hook
+  feeds it `Object.values(router.routesById)` plus `useRoles()`,
+  `useTenant()`, and `useOnlineMode()`. The fourth parameter and its filter
+  arrived later, with Feature #15 (deviation 3). `SideNavLayout` renders
+  the result — its hardcoded link list and inline
   `useFeature`/`hasRole` predicates are gone. Adding a route never means
   editing the layout.
 
@@ -108,12 +110,17 @@ is wrong for menus, and the implementation deviates deliberately:
    users section's `beforeLoad` gate cannot drift apart. Routes reference
    the typed `FeatureFlagName` union (`FEATURES.USER_MANAGEMENT`), never
    a raw string.
-3. **Connectivity / `offlineReady` axis deferred.** The stub's four-axis
-   target shipped three: visibility, roles, flags. The `offlineReady`
-   marker and its menu filter land with
-   [Offline and PWA Route Gating](Routing-Planned-Offline-PWA-Route-Gating)
-   — stub step 4 allowed filters to arrive with their features, and
-   nothing else consumes the marker yet.
+3. **Connectivity / `offlineReady` axis: deferred at this flip, shipped
+   with Feature #15.** The stub's four-axis target first shipped three —
+   visibility, roles, flags — because nothing else consumed the marker.
+   The fourth axis landed with
+   [Offline and PWA Route Gating](Routing-Planned-Offline-PWA-Route-Gating):
+   `buildNavEntries` takes `isOnline` and applies the reference's
+   `getMenuEntries` rule verbatim (online hides `offlineOnly`; offline
+   keeps only `offlineReady || offlineOnly`), and `inheritFlag` walks the
+   parent chain exactly like `requiredRoles`. The augmentation snippet
+   above records this page's flip state — `breadcrumb` joined with
+   Breadcrumbs (#11) and the two connectivity fields with #15.
 4. **`TopNavLayout` is a documented exemption.** It renders a header only;
    no nav menu exists there to filter. If a `top-nav` tenant ever gets
    one, it must consume `useNavEntries` — not a fresh hardcoded list.
@@ -147,7 +154,7 @@ is wrong for menus, and the implementation deviates deliberately:
 
 | File | Key symbols |
 |---|---|
-| `routes/-nav.ts` | `RouteNavMeta`, `NavMenuItem`, `FeatureFlagName`; `StaticDataRouteOption` augmentation (`nav` / `roles` / `featureFlag`) |
+| `routes/-nav.ts` | `RouteNavMeta`, `NavMenuItem`, `FeatureFlagName`; `StaticDataRouteOption` augmentation — `nav`/`roles`/`featureFlag` at this flip, joined later by `breadcrumb` (#11) and `offlineOnly`/`offlineReady` (#15) |
 | `components/layouts/useNavEntries.ts` | `buildNavEntries` (pure projection), `requiredRoles` (ancestor walk), `useNavEntries` (`routesById` projection) |
 | `components/layouts/SideNavLayout.tsx` | Registry-driven `SideNavLink` list — hardcoded links and inline predicates removed |
 | `routes/_authenticated/dashboard.tsx` | `staticData.nav` — Dashboard, Home, order 10 |
@@ -182,7 +189,8 @@ pointers need updating too.
 - [RBAC Role-Based Layouts](Routing-Planned-RBAC-Layouts) — the `_admin`
   gate; its `REQUIRED_ROLES` now feeds the nav filter too
 - [Offline and PWA Route Gating](Routing-Planned-Offline-PWA-Route-Gating) —
-  where the deferred `offlineReady` / connectivity filter lands
+  where the deferred connectivity axis shipped: the `isOnline` filter and
+  the `offlineOnly`/`offlineReady` inheritance
 - [Breadcrumbs](Routing-Planned-Breadcrumbs) — the `matches`-based
   consumer; shares the `staticData` augmentation seam
 - [File-Based Routing](File-Based-Routing) — per-route API table
