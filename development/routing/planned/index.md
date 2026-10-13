@@ -19,7 +19,8 @@ Routing feature stubs for `frontend_old`, the single reference codebase. Impleme
 * [ViewTransition Page Transitions](/development/routing/planned/Routing-Planned-View-Transition-Page-Transitions.md) - defaultViewTransition router option with a types decision function; two-layer reduced-motion, auth-handoff opt-out — shipped and tested
 * [Route-Change Telemetry](/development/routing/planned/Routing-Planned-Route-Telemetry.md) - Typed lifecycle events with keyed onBeforeNavigate→onRendered timing; one event per settled href, pathnames-only payload — shipped and tested
 * [Offline and PWA Route Gating](/development/routing/planned/Routing-Planned-Offline-PWA-Route-Gating.md) - Connectivity store + pathless _offline gate; transport-level mutation queue with ordered replay; hand-rolled sw.js + manifest (vite-plugin-pwa stays forbidden) — shipped and tested
+* [NR Route Devtools](/development/routing/planned/Routing-Planned-NR-Route-Devtools.md) - DEV-only TanStack Devtools dock — stock Router/Query panels + custom NR inspector (registry verdicts, matches, queue, telemetry ring) + dev-only /devtools route; post-plan feature #16, created directly (no stub) — shipped and tested
 
 ## Planned — Framework Features
 
-All fifteen planned features have shipped — the series is complete. New stubs land here in this bullet format.
+All fifteen planned features have shipped, plus one post-plan feature (#16, NR Route Devtools) that skipped the stub step — nothing is planned. New stubs land here in this bullet format.

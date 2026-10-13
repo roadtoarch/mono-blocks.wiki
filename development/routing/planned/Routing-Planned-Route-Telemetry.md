@@ -204,6 +204,10 @@ Keep this filename stable; a rename would break the two code pointers.
   ladder's stable identifier
 - [Head and Doc-Title Sync](Routing-Planned-Head-Doc-Title-Sync) — the other
   navigation-lifecycle concern (`<HeadContent />` materialisation)
+- [NR Route Devtools](Routing-Planned-NR-Route-Devtools) — post-plan #16
+  uses this page's transport seam: in DEV, `telemetryRecorder` (a 25-event
+  ring feeding the inspector's Telemetry section) replaces
+  `consoleTransport` at attach; production keeps the plain stub
 
 ## References
 

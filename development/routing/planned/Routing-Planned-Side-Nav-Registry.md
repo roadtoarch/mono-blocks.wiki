@@ -191,6 +191,10 @@ pointers need updating too.
 - [Offline and PWA Route Gating](Routing-Planned-Offline-PWA-Route-Gating) —
   where the deferred connectivity axis shipped: the `isOnline` filter and
   the `offlineOnly`/`offlineReady` inheritance
+- [NR Route Devtools](Routing-Planned-NR-Route-Devtools) — the inspector's
+  verdict view runs this page's own helpers (`requiredRoles`, `inheritFlag`,
+  `isFeatureEnabled`); any future filter axis added to `buildNavEntries`
+  must extend `registryVerdicts` in the same change
 - [Breadcrumbs](Routing-Planned-Breadcrumbs) — the `matches`-based
   consumer; shares the `staticData` augmentation seam
 - [File-Based Routing](File-Based-Routing) — per-route API table

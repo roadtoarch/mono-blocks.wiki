@@ -29,8 +29,8 @@ react(), // MUST come second — route modules transform after codegen
 
 ## Single Implementation Target Doctrine
 
-**Every routing feature lands in `frontend_old`.** All fifteen features have
-shipped — [RBAC layouts](Routing-Planned-RBAC-Layouts),
+**Every routing feature lands in `frontend_old`.** All fifteen PLANNED
+features have shipped — [RBAC layouts](Routing-Planned-RBAC-Layouts),
 [redirect hardening](Routing-Planned-Redirect-Hardening),
 [route loaders with pending states](Routing-Planned-Route-Loaders),
 [per-route error components](Routing-Planned-Route-Error-Component),
@@ -45,12 +45,16 @@ shipped — [RBAC layouts](Routing-Planned-RBAC-Layouts),
 [view transitions](Routing-Planned-View-Transition-Page-Transitions),
 [route telemetry](Routing-Planned-Route-Telemetry), and
 [offline/PWA route gating](Routing-Planned-Offline-PWA-Route-Gating) —
-the stub series is complete. The next step is not a new stub: it is using
-`frontend_old` to convert nr-waste-plus via the
+the stub series is complete. A sixteenth feature arrived **after** the
+plan closed: the [NR route devtools dock](Routing-Planned-NR-Route-Devtools)
+(#16), requested once the fifteen had shipped and documented directly as
+a Reference page — no stub step. The next step is not a new stub: it is
+using `frontend_old` to convert nr-waste-plus via the
 [Routing Migration Guide](Routing-Migration-Guide). Future framework
 features would arrive as new [planned stubs](Routing-Planned-Index) with
-`frontend_old`-specific implementation steps; shipped features are updated
-in place on their stub page.
+`frontend_old`-specific implementation steps (post-plan additions may
+ship first and be documented directly); shipped features are updated in
+place on their stub page.
 
 The rationale: **one reference beats two.** When the time comes to convert nr-waste-plus (and any future app) to our conventions, `frontend_old` is the single codebase to consult — it will demonstrate every convention with authentication and multi-tenancy in the picture, which is the hard case. A feature proven only in an auth-free app is a feature the reference conversion cannot trust.
 
@@ -72,10 +76,12 @@ frontend_old/src/routes/            frontend_old/src/pages/
 ├── -redirectStorage.ts               ├── InviteUserPage/index.tsx
 ├── -loaderRedirect.ts                ├── UnauthorizedPage/index.tsx (+ test)
 ├── -nav.ts  # nav metadata types     ├── OfflineOutboxPage/index.tsx (+ test)
-│   + StaticDataRouteOption aug.      └── NotFoundPage/index.tsx (+ test)
+│   + StaticDataRouteOption aug.      ├── TanStackNrRouteDevtoolsPanel/index.tsx
+│                                     └── NotFoundPage/index.tsx (+ test)
 └── _authenticated/
     ├── dashboard.tsx   # → DashboardPage
     ├── unauthorized.tsx # → UnauthorizedPage
+    ├── devtools.tsx # /devtools — DEV-only inspector route (#16)
     ├── $.tsx   # catch-all 404 (in-shell, Feature #8)
     ├── _offline.tsx # pathless connectivity gate (inline, Feature #15)
     ├── _offline/
@@ -126,4 +132,4 @@ The upstream nr-waste-plus reference inverts the model: all routes are direct ch
 | [Routing Inventory — frontend](Routing-Inventory-Frontend) | The secondary consumer's current state |
 | [Routing Reference Inventory](Routing-Reference-Inventory) | nr-waste-plus feature catalog and its non-compliance list |
 | [Routing Migration Guide](Routing-Migration-Guide) | Code-based → file-based conversion, targeting `frontend_old` |
-| [Planned Features Index](Routing-Planned-Index) | All fifteen features shipped (RBAC, redirect hardening, route loaders, error components, head/doc-title sync, feature flags, validateSearch, catch-all 404, side-nav registry, scroll restoration, breadcrumbs, intent preloading, view transitions, route telemetry, offline/PWA route gating); none planned — the next step is the nr-waste-plus conversion via the Migration Guide row above |
+| [Planned Features Index](Routing-Planned-Index) | All fifteen planned features shipped (RBAC, redirect hardening, route loaders, error components, head/doc-title sync, feature flags, validateSearch, catch-all 404, side-nav registry, scroll restoration, breadcrumbs, intent preloading, view transitions, route telemetry, offline/PWA route gating) plus the post-plan NR route devtools dock (#16); none planned — the next step is the nr-waste-plus conversion via the Migration Guide row above |

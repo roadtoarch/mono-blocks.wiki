@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Routing Inventory — frontend_old
-description: Current routing state of the auth app — OIDC guard layout, public-only landing, redirect storage, auth-aware 404, tenant feature flags, route telemetry, offline mutation queue and hand-rolled PWA shell
+description: Current routing state of the auth app — OIDC guard layout, public-only landing, redirect storage, auth-aware 404, tenant feature flags, route telemetry, offline mutation queue, hand-rolled PWA shell, and the DEV-only routing devtools dock
 last_updated: '2026-10-12'
 ---
 
@@ -12,7 +12,8 @@ last_updated: '2026-10-12'
 > from the [planned stubs](Routing-Planned-Index). It doubles as the reference
 > codebase for converting nr-waste-plus. Everything below is current state:
 > the fifteen-feature routing series completed with offline/PWA route gating
-> (Feature #15).
+> (Feature #15), plus one post-plan addition — the DEV-only devtools dock
+> (Feature #16).
 
 The auth app (`frontend_old/`) owns every authentication-related routing
 behavior in mono-blocks. All files cited below live in `frontend_old/src/`
@@ -59,7 +60,8 @@ route's `head()`.
 ```text
 resolveTenant() → applyTenantTheme/applyTenantTypography → createOidcConfig(tenant)
 → setDefaultTokenProvider(...) → createAppRouter({ queryClient, tenant })
-→ attachRouteTelemetry(router, { tenant: tenant.subdomain })
+→ attachRouteTelemetry(router, { tenant: tenant.subdomain,
+    transport: import.meta.env.DEV ? telemetryRecorder : consoleTransport })
 → registerServiceWorker() · replayPending(defaultQueueStore, createFetchSender(tokenProvider))
   · startReplayOnReconnect(defaultQueueStore, sender)
 → render: TenantProvider → AuthProvider → QueryClientProvider → RouterProvider
@@ -67,7 +69,12 @@ resolveTenant() → applyTenantTheme/applyTenantTypography → createOidcConfig(
 
 The telemetry attach sits between the factory and the render — outside React,
 so the initial navigation is observed too (Feature #14 — route telemetry;
-see [Route-Change Telemetry](Routing-Planned-Route-Telemetry)). The offline
+see [Route-Change Telemetry](Routing-Planned-Route-Telemetry)). Its
+`transport` is a ternary: DEV builds attach `telemetry/telemetryRecorder.ts`
+(a 25-event ring feeding the devtools inspector's Telemetry section, which
+still delegates to the console), production keeps the plain
+`consoleTransport` stub — the pluggable seam Feature #14 shipped, used by
+post-plan Feature #16, see [NR Route Devtools](Routing-Planned-NR-Route-Devtools). The offline
 block sits between telemetry and render — all three calls fire-and-forget,
 and the replay sender reuses the same `tokenProvider` const as the API
 pipeline (Feature #15 — see [Offline and PWA Route
@@ -87,7 +94,7 @@ Since the pages split, page-bearing route files are thin wiring
 
 | File | Role |
 |---|---|
-| `routes/__root.tsx` | Root route + auth-aware `notFoundComponent` (branded `NotFoundPage` in the AppShell) + global `auth:unauthorized` listener (component inline) |
+| `routes/__root.tsx` | Root route + auth-aware `notFoundComponent` (branded `NotFoundPage` in the AppShell) + global `auth:unauthorized` listener (component inline); hosts the DEV-only devtools dock mount — `ShowDevtools = import.meta.env.DEV && import.meta.env.MODE !== 'test' ? lazy(() => import('../devtools')) : null`, rendered in **both** `RootRoute` and `NotFoundFallback` branches (post-plan #16) |
 | `routes/index.tsx` | Landing wiring — 11 lines, `component: LandingPage` |
 | `routes/_authenticated.tsx` | Pathless auth-guard layout wrapping `AppShell` + `Outlet` (component inline) |
 | `routes/_authenticated/dashboard.tsx` | Dashboard wiring — `staticData.nav` (Dashboard, Home, order 10) + loader + `component: DashboardPage` |
@@ -96,13 +103,17 @@ Since the pages split, page-bearing route files are thin wiring
 | `routes/_authenticated/_admin/users/index.tsx` | Users list wiring — 45 lines: `validateSearch` schema + `loaderDeps` + `deps`-based loader + `errorComponent` + `head` + `component: UsersPage` (route id `…/users/`) |
 | `routes/_authenticated/_admin/users.invite.tsx` | Invite wiring — 9 lines, `component: InviteUserPage` (URL `/users/invite`); `staticData.breadcrumb: 'Invite user'` |
 | `routes/_authenticated/unauthorized.tsx` | Access-denied wiring — `component: UnauthorizedPage`, outside the role gate |
+| `routes/_authenticated/devtools.tsx` | `/devtools` wiring — DEV-only inspector route: `beforeLoad` throws `notFound()` when `!import.meta.env.DEV` (production visitors land on the branded fallback — Catch-All 404 doctrine), `pageHead('Route Devtools')`, `component: TanStackNrRouteDevtoolsPanel`; deliberately declares **no `staticData.nav`** — invisible to the registry menu, reach by URL (post-plan #16) |
 | `routes/_authenticated/$.tsx` | Splat catch-all (id `/_authenticated/$`) — unknown authenticated URLs render the branded `NotFoundPage` inside the AppShell; static routes outrank it |
 | `routes/_authenticated/_offline.tsx` | Pathless connectivity gate — `beforeLoad` redirects online users to `/dashboard` (`replace`); one `OFFLINE_ONLY` const feeds both the gate and `staticData.offlineOnly`; component inline |
 | `routes/_authenticated/_offline/outbox.tsx` | `/outbox` wiring — nav entry (Outbox, `CloudUpload`, order 30) + `pageHead` title; `offlineOnly` is **not** re-declared, it inherits from the gate |
 | `routes/-redirectStorage.ts` | Non-route helper (dash prefix keeps it out of codegen) |
 | `routes/-loaderRedirect.ts` | Non-route helper — HTTP 401 → redirect for route loaders (dash prefix) |
 | `routes/-nav.ts` | Non-route helper — `RouteNavMeta`/`NavMenuItem`/`FeatureFlagName` types + `StaticDataRouteOption` augmentation (`nav`/`breadcrumb`/`roles`/`featureFlag`/`offlineOnly`/`offlineReady`) for the side-nav registry, breadcrumbs, and the connectivity filter |
-| `telemetry/routeTelemetry.ts` | Non-route module (outside `routes/`) — `attachRouteTelemetry` on typed lifecycle events: keyed `onBeforeNavigate`→`onRendered` timing, href dedupe, one `route_change` per settled destination, pathnames-only payload via pluggable `TelemetryTransport` (console stub); colocated unit test (Feature #14) |
+| `telemetry/routeTelemetry.ts` | Non-route module (outside `routes/`) — `attachRouteTelemetry` on typed lifecycle events: keyed `onBeforeNavigate`→`onRendered` timing, href dedupe, one `route_change` per settled destination, pathnames-only payload via pluggable `TelemetryTransport` — production attaches `consoleTransport`, DEV attaches the `telemetryRecorder` ring below (post-plan #16); colocated unit test (Feature #14) |
+| `telemetry/telemetryRecorder.ts` | Non-route module — DEV telemetry transport: 25-event ring (oldest evicted) with stable snapshot identity, `subscribe`/`getSnapshot`/`clear` as an external store, every send delegates to `consoleTransport` so the console log never changes; attached in `main.tsx` only when `import.meta.env.DEV` (post-plan #16); colocated unit test |
+| `devtools/index.tsx` | Non-route module — the DEV-only TanStack Devtools dock: v2 shell (`config` bottom-right + `hideUntilHover`) with three plugins — stock Router panel (explicit `router` prop), stock Query panel, custom NR inspector (`defaultOpen`); lazy target of the `__root` mount gate, never a production build edge (post-plan #16) |
+| `devtools/registryVerdicts.ts` | Non-route module — pure `buildRegistryVerdicts`: per-axis flag/roles/connectivity verdicts for every nav-declaring route (`AxisVerdict { state, pass }`, visible = all pass); imports the side-nav registry's own helpers (`requiredRoles`, `inheritFlag`, `isFeatureEnabled`) so the inspector can never drift from the live menu (post-plan #16); colocated unit test |
 | `offline/onlineStore.ts` | Non-route module — connectivity store outside React: `navigator.onLine` init, window `online`/`offline` listeners with change-only notification, `useOnlineMode` via `useSyncExternalStore`; `beforeLoad` reads `getState()` synchronously |
 | `offline/queueStore.ts` | Non-route module — mutation queue: `QueueItem` (url/baseURL/method/params/data/queuedAt — **never headers**); memory core with cached-snapshot identity; IndexedDB store with live mirror + hydrate-once guard; `defaultQueueStore` picks IDB where present, memory otherwise |
 | `offline/replay.ts` | Non-route module — `createFetchSender` (plain fetch, re-minted bearer — bypasses the pipeline on purpose), `replayPending` (capture order, first failure stops the drain), `startReplayOnReconnect` (OFFLINE → ONLINE transitions only) |
@@ -124,6 +135,7 @@ Page components live beside their colocated tests, one folder each:
 | `pages/UnauthorizedPage/index.tsx` | Access-denied tile; colocated test |
 | `pages/NotFoundPage/index.tsx` | Branded "Page not found" tile (tenant display name, dashboard link) — single UI for the catch-all and the root fallback; colocated test |
 | `pages/OfflineOutboxPage/index.tsx` | Offline-only queue view — `useSyncExternalStore` over the queue store directly (no loader, no network), injectable store prop; calm empty state, mutations oldest first; colocated test |
+| `pages/TanStackNrRouteDevtoolsPanel/index.tsx` | NR routing inspector — five sections (tenant context, detected matches with per-match `staticData` summaries, nav registry verdicts, offline queue, telemetry ring); one page, two hosts (the `/devtools` route and the dock plugin), reads the router from context, re-renders on lifecycle-event bumps, `safeJson`-guarded output; colocated route-render test (post-plan #16) |
 
 ## The Auth Guard Layout
 
@@ -183,6 +195,10 @@ The former "JSDoc claims AppShell but the code returns a bare
 `<div>`" drift is **resolved**: JSDoc corrected and code wrapped
 (Feature #8). Unknown URLs never reach the fallback — the
 `_authenticated/$.tsx` catch-all claims them inside the shell.
+Since post-plan #16 the fallback also re-renders the lazy DEV-only
+devtools dock inside its AppShell: a thrown `notFound()` replaces the
+subtree, so without the second mount the dock would vanish exactly on
+the flag-off URLs where its verdicts view helps most.
 
 The root route also listens for the `auth:unauthorized` global event
 (dispatched by the API layer on HTTP 401) and calls `signinRedirect()`.

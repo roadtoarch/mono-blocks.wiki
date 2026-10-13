@@ -16,7 +16,10 @@ to *Implemented* and cite the shipped files) → next feature. Pages keep their
 Implemented pages end with a **Source Files** table (file → key symbols),
 and every shipped file carries a `// Wiki:` header pointing back at its page
 — so page filenames must stay stable, and a rename has to update those code
-pointers too.
+pointers too. A feature that arrives **after** the planned series closes —
+#16, the devtools dock — skips the stub step: the code ships first and its
+page is created directly as a Reference, under the same `Routing-Planned-`
+prefix for path stability with its code pointers.
 
 ## Implemented
 
@@ -37,11 +40,14 @@ pointers too.
 | [ViewTransition Page Transitions](Routing-Planned-View-Transition-Page-Transitions) | `defaultViewTransition` router option with a `types` decision function; two-layer reduced-motion, auth-handoff opt-out — shipped and tested |
 | [Route-Change Telemetry](Routing-Planned-Route-Telemetry) | Typed lifecycle events with keyed `onBeforeNavigate`→`onRendered` timing; one event per settled href, pathnames-only payload — shipped and tested |
 | [Offline and PWA Route Gating](Routing-Planned-Offline-PWA-Route-Gating) | Connectivity store + pathless `_offline` gate; transport-level mutation queue with ordered replay; hand-rolled `sw.js` + manifest — `vite-plugin-pwa` remains forbidden — shipped and tested |
+| [NR Route Devtools](Routing-Planned-NR-Route-Devtools) | DEV-only TanStack Devtools dock — stock Router/Query panels + custom NR inspector (registry verdicts, matches, queue, telemetry ring) and the dev-only `/devtools` route — **post-plan #16**, created directly (no stub) — shipped and tested |
 
 ## Planned — Framework Features
 
-All fifteen planned features have shipped — the series is complete. New
-stubs land here in this row format:
+All fifteen planned features have shipped — the series is complete — and
+one post-plan feature (#16, [NR Route Devtools](Routing-Planned-NR-Route-Devtools))
+shipped on top of it, documented directly instead of flipped from a stub.
+Nothing is planned. New stubs land here in this row format:
 
 | Entry | Description |
 |---|---|

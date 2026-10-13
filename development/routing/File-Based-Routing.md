@@ -295,6 +295,7 @@ __root.tsx                            # global listeners, notFoundComponent
     └── _authenticated/
         ├── dashboard.tsx             # → /dashboard, no role gate
         ├── unauthorized.tsx          # → /unauthorized, outside the role gate
+        ├── devtools.tsx              # → /devtools — DEV-only inspector route; beforeLoad throws notFound() outside DEV; deliberately no staticData.nav
         ├── $.tsx                     # splat catch-all → branded 404 inside the shell
         ├── _offline.tsx              # connectivity gate (beforeLoad redirect)
         ├── _offline/

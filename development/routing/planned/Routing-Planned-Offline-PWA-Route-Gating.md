@@ -347,6 +347,9 @@ filename stable: a rename has to update all sixteen pointers.
   moves past it
 - [Routing Migration Guide](Routing-Migration-Guide) §6 — porting the
   reference `withOfflineSupport` to this pattern
+- [NR Route Devtools](Routing-Planned-NR-Route-Devtools) — post-plan #16
+  surfaces this feature live: the inspector reads `defaultQueueStore` for
+  its queue view and evaluates the connectivity axis in every verdict
 
 ## References
 
