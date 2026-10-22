@@ -2,7 +2,7 @@
 type: Pattern
 title: Design System
 description: SPAT Multi-Tenant Design System with OKLCH tokens, typography, spacing, Carbon v11 integration
-last_updated: '2026-09-04'
+last_updated: '2026-10-21'
 ---
 
 # Design System
@@ -120,6 +120,7 @@ Monospace: `IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace`.
 | `mono` | 0.875rem (14px) | 1.5 | 400 | 0 | Code blocks, IDs |
 
 **Rules:**
+
 - Heading sizes descend with level — `headingLg` ≥ `headingMd` ≥ `headingSm` on any page.
 - Line-heights are unitless — they scale with font size.
 - Body text capped at ~60–75 characters per line via `max-width: 65ch`.
@@ -154,6 +155,7 @@ Concentric border radius: `outerRadius = innerRadius + padding`.
 ## Elevation and Shadows
 
 **Light mode (3-layer):**
+
 ```css
 box-shadow:
   0 1px 2px oklch(0 0 0 / 0.05),
@@ -162,6 +164,7 @@ box-shadow:
 ```
 
 **Dark mode (single-ring):**
+
 ```css
 box-shadow: 0 0 0 1px oklch(1 0 0 / 0.1);
 ```
@@ -234,6 +237,7 @@ Each tenant entry defines: `subdomain`, `tenantId`, `displayName`, `keycloakClie
 ## Source References
 
 - `DESIGN.md` — full design system specification (YAML frontmatter + prose)
-- `prototypes/design-system-prototype.html` — interactive visual demo
-- `prototypes/README.md` — prototype conventions
+- `frontend/src/styles/tokens.scss` — the OKLCH token layer the specification compiles into
+- `frontend/src/styles.scss` — the Sass entry point that loads Carbon first, then the tokens, then the app styles
+- `prototypes/` — the interactive design-system prototype and the per-tenant mockups were deleted from the repository in commit `56adb7a` ("chore: remove prototype explorations"); see [Design System Overview](Design-System-Overview) for the recovery command
 - [Per-Tenant Branding](Per-Tenant-Branding) — runtime theming solution

@@ -2,10 +2,16 @@
 type: Code
 title: EntityTable Component
 description: Schema-driven data table that switches between a Carbon Table and a stacked Tile card layout based on container width.
-last_updated: '2026-09-15'
+last_updated: '2026-10-21'
 ---
 
 # EntityTable Component
+
+> **Status: this page documents an upstream nr-waste-plus component, not mono-blocks code.** `EntityTable` does not exist in this repository — not in the tracked `frontend/` app, not in `frontend_old/`. It came from the upstream **nr-waste-plus** reference repo, where it was the schema-driven table that switched between a Carbon `Table` and a stacked Carbon `Tile` card layout on container width.
+>
+> **Mono-blocks' equivalent** is the generic `TableResource` in `frontend/src/components/TableResource/`, driven by the entity schema rather than by a breakpoint bucket, and rendered by the generic `ListPage` in `frontend/src/pages/ListPage/`. The tracked app also does its container-aware column hiding with **CSS container queries** (`container-name: table` on `.mb-table-wrapper` in `frontend/src/styles/components.scss`) instead of a `ResizeObserver` hook. The `useContainerWidth` hook the upstream component used does ship here, at `frontend/src/hooks/useContainerWidth/index.ts`, but no tracked component consumes it.
+>
+> The rest of this page records the upstream contract for reference. Do not treat it as a file to edit — the equivalent mono-blocks work is in [ListPage Integration](Table-ListPage-Integration) and [Table Overview](Table-Overview).
 
 Renders a list of entity records. At `md` and `lg` container widths it shows a Carbon `Table`; at `sm` it falls back to a stacked card layout built from Carbon `Tile`. The switch is driven by [useContainerWidth](useContainerWidth), so it responds to the table's own container rather than the viewport.
 
@@ -92,15 +98,16 @@ All visual values come from Carbon v11 `--cds-*` tokens, so cards inherit tenant
 
 ## Related
 
-- [useContainerWidth](useContainerWidth) — the hook used by this component
+- [useContainerWidth](useContainerWidth) — the hook the upstream component used
 - [Container-Aware Responsive Layout](Container-Aware-Responsive-Layout) — the pattern
 
 ## Metadata for tooling
 
 | Key | Value |
 |---|---|
-| `source_file` | `frontend/src/components/EntityTable.tsx` |
-| `exported_symbols` | `EntityTable`, `SkeletonTable`, `EntityTableProps` |
+| `source_file` | upstream nr-waste-plus — no mono-blocks equivalent file; see the status note above |
+| `mono_blocks_equivalent` | `frontend/src/components/TableResource/` + `frontend/src/pages/ListPage/` + `frontend/src/hooks/useContainerWidth/index.ts` |
+| `exported_symbols` | `EntityTable`, `SkeletonTable`, `EntityTableProps` (upstream) |
 | `default_breakpoints_consumed` | `sm: < 320px`, `md: 320px–671px`, `lg: >= 672px` |
-| `related_scss_classes` | `.mb-entity-table`, `.mb-entity-cards`, `.mb-entity-card*`, `.mb-table__entity-link`, `.mb-table__cell--numeric`, `.mb-table__cell--actions` |
+| `related_scss_classes` | upstream only — `.mb-entity-table`, `.mb-entity-cards`, `.mb-entity-card*`; none of these exist in `frontend/src/styles/` |
 | `convention` | Container-aware render switch via `useContainerWidth`; shared cell formatting in `resolveCellValue` |

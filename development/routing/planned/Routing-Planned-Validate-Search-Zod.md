@@ -2,7 +2,7 @@
 type: Reference
 title: validateSearch with Zod
 description: Implemented typed, validated search params in frontend_old — Standard Schema zod on the users index route, the loaderDeps loader seam, and headless URL tests
-last_updated: '2026-10-11'
+last_updated: '2026-10-21'
 ---
 
 # validateSearch with Zod
@@ -43,7 +43,8 @@ export const Route = createFileRoute('/_authenticated/_admin/users/')({
 ```
 
 - **Standard Schema is native** — `SearchValidator` includes
-  `StandardSchemaValidator` in router-core v1.170.42, and zod 3.25.76
+  `StandardSchemaValidator` in router-core v1.171.35 (the installed
+  `@tanstack/react-router` is v1.170.42), and zod 3.25.76
   implements `~standard`. The schema goes straight into `validateSearch`:
   **no `@tanstack/zod-adapter`** (or any adapter package) — confirmed
   absent from `package.json`.
@@ -77,7 +78,8 @@ assumption than what shipped.
 1. **Loader search access is `loaderDeps`/`deps`, not `search`** (version
    constraint). `LoaderFnContext` has no `search` field — neither in its
    type nor in the runtime loader context — in the installed router
-   (v1.170.42). The typed-search-to-loader seam is
+   (`@tanstack/react-router` v1.170.42 over `@tanstack/router-core`
+   v1.171.35). The typed-search-to-loader seam is
    `loaderDeps: ({ search }) => ({ … })` → the loader reads `deps`.
    `loaderDeps` runs right after validation during match construction and
    its output is JSON-hashed into the match id
@@ -108,7 +110,7 @@ assumption than what shipped.
 tests. Loader tests now take `deps: { page }` (the old `search` shape
 never existed on loaders). The URL suite runs headless through a real
 router — `createAppRouter(ctx, { history: createMemoryHistory({ initialEntries: [url] }) })`
-+ `await router.load()` — asserting validated search via
+plus `await router.load()` — asserting validated search via
 `router.state.matches.find(m => m.routeId === '/_authenticated/_admin/users/')?.search`:
 
 | Suite | Tests | What it proves |

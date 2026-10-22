@@ -20,3 +20,7 @@
 ## Development
 
 - [Development](Development)
+
+## KB
+
+- [KB](KnowledgeBaseIndex)

@@ -2,7 +2,7 @@
 type: Architecture
 title: Routing Architecture
 description: File-based route tree, auth guard layout, post-login redirect flow, session storage helpers
-last_updated: '2026-10-11'
+last_updated: '2026-10-21'
 ---
 
 # Routing Architecture
@@ -43,6 +43,7 @@ Creates the root TanStack Router route with two pieces of behavior:
 **No page-title sync.** Despite earlier claims on this page, `__root.tsx` contains no `matches` scan or title update — the only title logic in the app is `document.title = tenant.displayName` in `main.tsx` (set once at boot). Per-route titles are tracked in [Head and Doc-Title Sync](Routing-Planned-Head-Doc-Title-Sync).
 
 **notFoundComponent: NotFoundFallback** — Auth-aware 404 handler:
+
 - Unauthenticated user sees Keycloak sign-in flow (`signinRedirect()`).
 - Authenticated user sees the branded `NotFoundPage` wrapped in the AppShell (Feature #8 — the fallback supplies the shell itself because an explicit `throw notFound()` unmounts the matched subtree; see [Catch-All Branded 404](Routing-Planned-Catch-All-404)). Unknown URLs hit the `_authenticated/$.tsx` catch-all inside the shell instead of reaching this fallback.
 
@@ -111,6 +112,7 @@ useEffect(() => {
 This is a pathless layout route (`_` prefix denotes a layout route in TanStack Router convention). It wraps all child routes in the `AppShell` visual container while enforcing authentication:
 
 **Behavior**:
+
 - While auth context is loading → shows `<Loading withOverlay>`
 - Auth resolved but user not logged in → persists current `pathname` via `persistRedirectUrl(pathname)`, then calls `auth.signinRedirect()` to redirect to Keycloak
 - Authenticated → renders `<AppShell><Outlet /></AppShell>` allowing children to render inside the shell
@@ -178,3 +180,9 @@ sequenceDiagram
 | Separate `redirectStorage.ts` utility | Standalone — zero dependencies on routing code. Can be imported from any module (guards, hooks, components) without circular imports |
 | `notFoundComponent` on root vs inline 404 pages | Single source of truth for missing-route UX. Catches any unmatched path regardless of route structure changes |
 | Global `auth:unauthorized` event for session expiration | Decouples token refresh from individual API calls — one listener handles all 401 responses across the app |
+
+## See Also
+
+- [Router Pattern Guide](Router-Pattern-Guide) — how to stand up a file-based TanStack Router app and bolt cross-cutting route concerns (offline gating, RBAC, redirect hardening, feature flags, telemetry) onto the router's real extension seams
+- [Typed Query-String URLs](Typed-Query-String-URLs) — the query string as a typed contract: zod schema, `validateSearch`, `loaderDeps`, typed `Link`/`navigate` writers
+- [Routing Documentation](Routing-Index) — the full routing baseline for both frontend apps, superseding this snapshot

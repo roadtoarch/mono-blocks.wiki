@@ -2,7 +2,7 @@
 type: Pattern
 title: Light/Dark Mode and System Preference
 description: How MonoBlocks implements Carbon v11 light/dark mode, persists the user choice, and respects the OS preference without a flash of un-themed content
-last_updated: '2026-09-23'
+last_updated: '2026-10-21'
 ---
 
 # Light/Dark Mode and System Preference
@@ -16,6 +16,10 @@ MonoBlocks needs a theme switcher that works in three situations:
 3. The page reloads without a flash of the wrong theme before React has mounted.
 
 This page explains how the React + Vite + TypeScript frontend satisfies all three. It covers Carbon v11 theme mechanics, the vanilla `theme.ts` store, the `useTheme` hook, the inline `index.html` restoration script, the OKLCH token architecture in `tokens.scss`, and a complete replication guide.
+
+> **Which app this page describes.** Everything below is the **tracked `frontend/` app**: `frontend/src/stores/theme.ts`, `frontend/src/hooks/useTheme/index.ts`, `frontend/src/components/AppShell/index.tsx`, `frontend/index.html`, and `frontend/src/styles/tokens.scss`. The theme attribute is `data-carbon-theme`, the skin attribute is `data-mb-skin`, and the persistence keys are `mb-theme` and `mb-skin`.
+>
+> The **`frontend_old`** app — a local, untracked scratch copy — uses a different, simpler model: a `data-theme` attribute with `light`/`dark` values and a `theme-preference` key in `localStorage`, owned by a standalone `ThemeToggle` component at `frontend_old/src/components/ThemeToggle/index.tsx`. That component is documented in [ThemeToggle Component](ThemeToggle); its `data-theme` selectors do **not** apply to the tracked app described here.
 
 ## Carbon v11 theme basics
 
@@ -211,6 +215,10 @@ const { theme, skin, toggleTheme, setSkin } = useTheme();
 ```
 
 The button shows a sun icon in dark mode (to switch to light) and a moon icon in light mode (to switch to dark), and updates its accessible label based on the current theme.
+
+The same header carries the skin switcher: a `ColorPalette` action opens a menu of the three skins (`cornerstone`, `mono`, `ember`), each rendered as a `SkinChip` button whose swatch is `aria-hidden` and whose label is the capitalised skin name. Selecting a chip calls `setSkin`, which writes `data-mb-skin` on `<html>` and persists it under `mb-skin`.
+
+The header wordmark uses the brand monogram, `frontend/src/components/LogoMonogram/index.tsx`. The monogram is theme-aware: its two outer bars are `currentColor` (so they follow the shell text token) and its middle bar is `var(--cds-button-primary)`, which the skin overrides redefine — the mark changes with the active skin without any JavaScript.
 
 `LandingPage` also calls `useTheme()` so that skin-related values are observed even though the landing page does not currently render a skin switcher.
 

@@ -2,10 +2,12 @@
 type: Pattern
 title: Per-Tenant Theming
 description: Subdomain-based tenant resolution and runtime CSS custom property injection for multi-tenant branding
-last_updated: '2026-09-04'
+last_updated: '2026-10-21'
 ---
 
 # Per-Tenant Theming
+
+> **Where the code lives.** The tenant module ships in the `frontend_old` app. The tracked `frontend/` app has no `tenant/` directory and no `ThemeToggle` component — its theme handling is a separate Carbon theme/skin store (`frontend/src/stores/theme.ts` + `frontend/src/hooks/useTheme/`). Every file path below points at `frontend_old/`, where the tenant theme is actually applied.
 
 ## Problem
 
@@ -17,7 +19,7 @@ Subdomain-based tenant resolution + runtime CSS custom property injection:
 
 1. Extract subdomain from `window.location.hostname` (e.g., `acme.example.com` → `"acme"`)
 2. Fetch `/tenants.json` → parse tenant config
-3. Call `applyTenantTheme(theme)` → set 9 Carbon `--cds-*` tokens via inline styles
+3. Call `applyTenantTheme(theme)` → set 10 Carbon `--cds-*` tokens via inline styles
 4. Call `applyTenantTypography(typography)` → set font-family + inject Google Fonts `<link>` tag
 5. React mounts with tenant context
 
@@ -26,7 +28,7 @@ Subdomain-based tenant resolution + runtime CSS custom property injection:
 ### Tenant Configuration
 
 ```json
-// frontend/public/tenants.json
+// frontend_old/public/tenants.json
 {
   "tenants": [
     {
@@ -62,45 +64,47 @@ Subdomain-based tenant resolution + runtime CSS custom property injection:
 ### Resolution Flow
 
 ```typescript
-// frontend/src/main.tsx
+// frontend_old/src/main.tsx
 import { applyTenantTheme, applyTenantTypography } from './tenant/applyTheme';
+import { resolveTenant } from './tenant/resolveTenant';
+import TenantProvider from './tenant/TenantProvider';
 
-async function bootstrap() {
-  // 1. Extract subdomain
-  const hostname = window.location.hostname; // "acme.example.com"
-  const subdomain = hostname.split('.')[0];  // "acme"
-  
-  // 2. Fetch tenant config
-  const response = await fetch('/tenants.json');
-  const { tenants, default: defaultTenant } = await response.json();
-  const tenant = tenants.find(t => t.subdomain === subdomain) 
-    ?? tenants.find(t => t.subdomain === defaultTenant);
-  
+void (async () => {
+  // 1–2. Resolve the tenant from the subdomain and the manifest
+  const tenant = await resolveTenant();
+
   // 3. Apply theme (sets --cds-* tokens)
   applyTenantTheme(tenant.theme);
-  
+
   // 4. Apply typography (sets font-family + injects Google Fonts)
   applyTenantTypography(tenant.typography);
-  
-  // 5. Mount React
-  ReactDOM.createRoot(document.getElementById('root')!).render(
-    <TenantProvider tenant={tenant}>
-      <App />
-    </TenantProvider>
-  );
-}
 
-bootstrap();
+  // 5. Mount React
+  createRoot(rootElement).render(
+    <TenantProvider value={tenant}>
+      <AuthProvider {...authProviderProps}>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </AuthProvider>
+    </TenantProvider>,
+  );
+})();
 ```
+
+`resolveTenant()` does the subdomain extraction and the manifest fetch in
+one call: it reads `window.location.hostname`, matches the subdomain against
+`/tenants.json`, and falls back to the manifest's named `default` tenant.
+It throws rather than guessing when no default is declared.
 
 ### Runtime Token Application
 
 ```typescript
-// frontend/src/tenant/applyTheme.ts
-export function applyTenantTheme(theme: TenantTheme): void {
+// frontend_old/src/tenant/applyTheme.ts
+export const applyTenantTheme = (theme: TenantTheme): void => {
   const root = document.documentElement;
-  
-  // Set 9 Carbon tokens
+
+  // Set 10 Carbon tokens
   root.style.setProperty('--cds-interactive', theme.primary);
   root.style.setProperty('--cds-focus', theme.primary);
   root.style.setProperty('--cds-highlight', theme.primary);
@@ -110,13 +114,14 @@ export function applyTenantTheme(theme: TenantTheme): void {
   root.style.setProperty('--cds-text-on-color', theme.primaryText);
   root.style.setProperty('--cds-border-interactive', theme.primary);
   root.style.setProperty('--cds-link-primary', theme.primary);
-  
+  root.style.setProperty('--cds-link-primary-hover', lighten(theme.primary, 0.15));
+
   // Update favicon
   const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
   if (favicon) {
     favicon.href = theme.faviconUrl;
   }
-}
+};
 ```
 
 Inline `style.setProperty()` has the highest CSS specificity, overriding `tokens.scss` defaults and Carbon v11 package defaults. This enables per-tenant branding without forking Carbon.
@@ -124,8 +129,8 @@ Inline `style.setProperty()` has the highest CSS specificity, overriding `tokens
 ### Typography Injection
 
 ```typescript
-// frontend/src/tenant/applyTheme.ts
-export function applyTenantTypography(typography: TenantTypography | undefined): void {
+// frontend_old/src/tenant/applyTheme.ts
+export const applyTenantTypography = (typography: TenantTypography | undefined): void => {
   if (!typography) return;
   
   const { fontFamily } = typography;
@@ -196,38 +201,38 @@ Use a named `default` tenant in `tenants.json`. Log a warning when falling back.
 
 ## Extension Guide: Adding a New Tenant
 
-1. **Add tenant config to `tenants.json`**:
+1. **Add tenant config to `tenants.json`** — for example:
 
-```json
-{
-  "subdomain": "newtenant",
-  "tenantId": "3",
-  "displayName": "New Tenant Inc",
-  "keycloakClientId": "newtenant-app",
-  "theme": {
-    "primary": "#ff6600",
-    "primaryText": "#ffffff",
-    "headerBackground": "#ff6600",
-    "headerText": "#ffffff",
-    "logoUrl": "/tenants/newtenant/logo.svg",
-    "faviconUrl": "/tenants/newtenant/favicon.ico"
-  },
-  "typography": {
-    "fontFamily": "Roboto"
-  },
-  "content": {
-    "welcomeHeading": "Welcome to New Tenant Inc",
-    "welcomeBody": "Your custom welcome message.",
-    "footerText": "© New Tenant Inc"
-  },
-  "features": {
-    "userManagement": false
-  },
-  "layout": "side-nav"
-}
-```
+   ```json
+   {
+     "subdomain": "newtenant",
+     "tenantId": "3",
+     "displayName": "New Tenant Inc",
+     "keycloakClientId": "newtenant-app",
+     "theme": {
+       "primary": "#ff6600",
+       "primaryText": "#ffffff",
+       "headerBackground": "#ff6600",
+       "headerText": "#ffffff",
+       "logoUrl": "/tenants/newtenant/logo.svg",
+       "faviconUrl": "/tenants/newtenant/favicon.ico"
+     },
+     "typography": {
+       "fontFamily": "Roboto"
+     },
+     "content": {
+       "welcomeHeading": "Welcome to New Tenant Inc",
+       "welcomeBody": "Your custom welcome message.",
+       "footerText": "© New Tenant Inc"
+     },
+     "features": {
+       "userManagement": false
+     },
+     "layout": "side-nav"
+   }
+   ```
 
-2. **Create tenant assets** — place logo and favicon in `frontend/public/tenants/newtenant/`.
+2. **Create tenant assets** — place logo and favicon in `frontend_old/public/tenants/newtenant/`.
 
 3. **Configure DNS** — point `newtenant.example.com` to the application host.
 

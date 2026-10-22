@@ -2,16 +2,18 @@
 type: Architecture
 title: Design System Overview
 description: System boundary, data flow, key decisions, and file inventory for the OKLCH-based design system
-last_updated: '2026-09-04'
+last_updated: '2026-10-21'
 ---
 
 # SPAT Design System Overview
 
 The SPAT frontend implements a multi-tenant design system built on Carbon v11 with OKLCH color tokens, runtime theme switching, and per-tenant branding. This page documents the system boundary, data flow, key architectural decisions, and file inventory.
 
+> **Where the code lives.** The runtime theming half of this system — `applyTheme.ts` and the `ThemeToggle` component — ships in the `frontend_old` app. The tracked `frontend/` app has no `tenant/` directory and no `ThemeToggle` component; it carries a different mechanism, a Carbon theme/skin store in `frontend/src/stores/theme.ts` exposed through `frontend/src/hooks/useTheme/`. The token layer (`frontend/src/styles/tokens.scss`) is the one file the two apps share.
+
 ## System Boundary
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────┐
 │                        DESIGN.md (555 lines)                     │
 │  YAML front matter: 44 color tokens, 9 typography tokens,       │
@@ -20,7 +22,7 @@ The SPAT frontend implements a multi-tenant design system built on Carbon v11 wi
                              │ defines
                              ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│                   tokens.scss (332 lines)                        │
+│                   tokens.scss (624 lines)                        │
 │  Primitive OKLCH palettes → Structural tokens → Semantic        │
 │  mapping to Carbon --cds-* custom properties                    │
 │  Light/dark mode via [data-theme] attribute                     │
@@ -43,7 +45,7 @@ The SPAT frontend implements a multi-tenant design system built on Carbon v11 wi
 
 ## Data Flow: Tenant Resolution to Render
 
-```
+```text
 URL: https://acme.example.com
   │
   ├─► window.location.hostname → extract subdomain "acme"
@@ -108,22 +110,22 @@ Reduced motion: `@media (prefers-reduced-motion: reduce)` zeroes animation durat
 | File | Lines | Purpose |
 |---|---|---|
 | `DESIGN.md` | 555 | Design system spec: 44 color tokens, 9 typography tokens, 6 component specs |
-| `frontend/src/styles/tokens.scss` | 332 | OKLCH primitives → structural tokens → semantic Carbon mapping |
-| `frontend/src/tenant/applyTheme.ts` | 110 | Runtime tenant theme application (9 `--cds-*` tokens + Google Fonts) |
-| `frontend/src/components/ThemeToggle.tsx` | 92 | Light/dark toggle using `useSyncExternalStore`, persists to localStorage |
-| `frontend/public/tenants.json` | 57 | Tenant configs: subdomain → theme, typography, content, features, layout |
+| `frontend/src/styles/tokens.scss` | 624 | OKLCH primitives → structural tokens → semantic Carbon mapping |
+| `frontend_old/src/tenant/applyTheme.ts` | 110 | Runtime tenant theme application (10 `--cds-*` tokens + Google Fonts) |
+| `frontend_old/src/components/ThemeToggle/index.tsx` | 92 | Light/dark toggle using `useSyncExternalStore`, persists to localStorage |
+| `frontend_old/public/tenants.json` | 114 | Tenant configs: subdomain → theme, typography, content, features, layout |
 
 ## Component Integration
 
 ### ThemeToggle
 
-Placed in `TopNavLayout.tsx` and `SideNavLayout.tsx` headers (within `HeaderGlobalBar`). Reads current theme from `document.documentElement.dataset.theme`, persists to `localStorage` key `"theme-preference"`. Uses Carbon `IconButton` with Sun/Moon icons. Prevents flash via inline `<script>` in `index.html` that restores theme before React mounts.
+Placed in `frontend_old/src/components/layouts/TopNavLayout.tsx` and `frontend_old/src/components/layouts/SideNavLayout.tsx` headers (within `HeaderGlobalBar`). Reads current theme from `document.documentElement.dataset.theme`, persists to `localStorage` key `"theme-preference"`. Uses Carbon `IconButton` with Sun/Moon icons. Prevents flash via inline `<script>` in `frontend_old/index.html` that restores theme before React mounts.
 
 See [ThemeToggle Component](ThemeToggle) for full API.
 
 ### applyTheme
 
-Called from `main.tsx` after tenant resolution, before React mount. Sets 9 Carbon tokens (`--cds-interactive`, `--cds-focus`, `--cds-highlight`, `--cds-button-primary`, `--cds-button-primary-active`, `--cds-button-primary-hover`, `--cds-text-on-color`, `--cds-border-interactive`, `--cds-link-primary`) and injects Google Fonts `<link>` tag.
+Called from `frontend_old/src/main.tsx` after tenant resolution, before React mount. Sets 10 Carbon tokens (`--cds-interactive`, `--cds-focus`, `--cds-highlight`, `--cds-button-primary`, `--cds-button-primary-active`, `--cds-button-primary-hover`, `--cds-text-on-color`, `--cds-border-interactive`, `--cds-link-primary`, `--cds-link-primary-hover`) and injects Google Fonts `<link>` tag.
 
 See [applyTheme Module](applyTheme) for full API.
 
@@ -137,10 +139,11 @@ See [applyTheme Module](applyTheme) for full API.
 - [ADR-001: OKLCH Color Space](ADR-001-OKLCH-Color-Space) — Why OKLCH over HSL/RGB
 - [ADR-002: Carbon Token Overrides](ADR-002-Carbon-Token-Overrides) — Runtime override strategy vs Sass customization
 
-## Interactive Prototype
+## Interactive Prototype (Removed)
 
-An interactive HTML prototype demonstrating the design system is available at:
-- **Location**: `prototypes/design-system-prototype.html`
+An interactive HTML prototype used to demonstrate the design system:
+
+- **Was located at**: `prototypes/design-system-prototype.html` (plus `prototypes/README.md` and the per-tenant mockups under `prototypes/acme-corp/` and `prototypes/northpac-moving-storage/`)
 - **Features**:
   - Per-tenant color switching (ACME blue, NorthPac green)
   - Light/dark mode toggle
@@ -149,9 +152,18 @@ An interactive HTML prototype demonstrating the design system is available at:
   - Component demos (buttons, cards, inputs)
   - Spacing scale visualization
 
-Open in browser:
+**The whole `prototypes/` tree was deleted from the repository** in commit
+`56adb7a` ("chore: remove prototype explorations") — the prototypes were
+superseded by the generic core work. The file is not in the tracked tree,
+so the open command no longer resolves:
+
 ```bash
+# no longer present in the repo
 open prototypes/design-system-prototype.html
 ```
 
-See `prototypes/README.md` for conventions when adding new prototypes.
+Recover it from history if you need it:
+
+```bash
+git show 56adb7a^:prototypes/design-system-prototype.html > prototypes/design-system-prototype.html
+```

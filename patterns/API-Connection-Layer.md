@@ -2,7 +2,7 @@
 type: Pattern
 title: API Connection Layer
 description: Full architecture of the Koa-style middleware pipeline, Resource pattern, mock transport, and transport resolver
-last_updated: '2026-10-10'
+last_updated: '2026-10-21'
 ---
 
 # Pattern: API Connection Layer
@@ -10,6 +10,8 @@ last_updated: '2026-10-10'
 The MonoBlocks frontend uses a Koa-style middleware pipeline to handle all HTTP communication. Every request flows through a composable stack of middlewares (auth, tracing, retry, headers) before reaching a transport function that executes the actual network call. The same `Resource<T>` pattern works against both the mock database and a real backend -- swapping transports requires one function call.
 
 This document covers the full stack from React hooks down to the wire.
+
+> **Porting this layer elsewhere?** The [Porting the HTTP Layer to Another Project](Porting-HTTP-Layer-to-Another-Project) guide carries the canonical contract and the complete file contents for a project that authenticates with AWS Amplify v6 + Cognito. Where this page and that guide disagree, the guide wins: it states the status to error model and the `compose()` guard semantics that the tracked `frontend/` still has to catch up with. See also [ADR-003: HTTP Layer Contract for Ports](ADR-003-HTTP-Layer-Contract-for-Ports).
 
 ---
 
@@ -226,6 +228,8 @@ Trace and span IDs are written to `res.meta.traceId` and `res.meta.spanId` so do
 | **Does not retry** | 4xx client errors, `AbortError` |
 | **Default config** | `maxRetries: 3`, `retryDelayMs: 1000` |
 
+> **Known defect in the tracked `frontend/`.** The retry policy above never fires for an HTTP error, because the tracked transport resolves every status (`validateStatus: () => true`) and the non-2xx `HttpError` is thrown *outside* the pipeline, in `src/http/resource.ts`. Only `NetworkError` reaches the retry middleware. The canonical model in [Canonical Status to Error Model](#canonical-status-to-error-model) fixes this.
+
 Configuration is read from `ctx.meta` (set before calling the transport or via upstream middleware):
 
 ```ts
@@ -284,7 +288,9 @@ Planned behaviour: cache GET responses with configurable TTL, serve stale-while-
 - `normalizeHeaders(headers)` -- converts `Headers` objects, plain records, or `undefined` into a flat `Record<string, string>`.
 - `transport(ctx: RequestContext): Promise<ResponseContext>` -- the terminal handler in the middleware pipeline.
 
-The transport configures axios with `validateStatus: () => true` so that **all** HTTP status codes produce a response (not an error). Status-code interpretation is handled by the error-mapping layer and middlewares (e.g. the retry middleware checks for 5xx).
+The transport does **not** set `validateStatus: () => true`. Axios therefore rejects every non-2xx response, and `mapAxiosError()` maps the rejection onto the MonoBlocks error hierarchy. That is what lets the retry middleware see a 5xx at all: a status that resolves never reaches the retry policy.
+
+> **Known defect in the tracked `frontend/`.** `src/http/transport.ts` line 114 *does* set `validateStatus: () => true`, so a 500 resolves instead of throwing, and the non-2xx `HttpError` is thrown later at `src/http/resource.ts` lines 83-85 — outside the pipeline. The retry middleware therefore never fires for an HTTP error in the tracked app. The canonical model below is the contract to implement. See [ADR-003: HTTP Layer Contract for Ports](ADR-003-HTTP-Layer-Contract-for-Ports) and the [porting guide](Porting-HTTP-Layer-to-Another-Project).
 
 ### Error Mapping
 
@@ -304,6 +310,26 @@ ApiError
   +-- NetworkError
   +-- AbortError
 ```
+
+### Canonical Status to Error Model
+
+The contract every implementation of this layer must satisfy. It is recorded in [ADR-003: HTTP Layer Contract for Ports](ADR-003-HTTP-Layer-Contract-for-Ports) and implemented in full by the [porting guide](Porting-HTTP-Layer-to-Another-Project).
+
+| Status | Outcome | Error thrown | Retryable |
+|--------|---------|--------------|-----------|
+| 2xx | Success | none — the response resolves | n/a |
+| 3xx | Redirect, or 304 Not Modified | `RedirectError` (extends `HttpError`) | no |
+| 4xx | Client error | `HttpError` | 408 and 429 only |
+| 5xx | Server error | `HttpError` | yes |
+
+The edges:
+
+- **3xx is not a success.** The browser's XHR layer normally follows redirects transparently, so a 3xx that reaches the client means an unfollowable redirect (missing or cross-origin `Location`) or a 304 Not Modified. It surfaces distinctly so a caller never mistakes it for a 2xx, and it is never retried.
+- **408 and 429 are the retryable 4xx codes.** A request timeout and a rate limit describe a transient server-side condition. Every other 4xx describes a request the server will reject again the same way.
+- **5xx is retried** with exponential back-off and full jitter.
+- **No response at all** is a `NetworkError` and is retryable; a cancelled request is an `AbortError` and is not.
+
+`RedirectError` is an addition to the hierarchy in the canonical model; the tracked `frontend/` does not yet have it.
 
 ### 401 Unauthorized Event
 
@@ -392,37 +418,41 @@ Key behaviours:
 
 ### `CrudResource<T>` -- REST Mapping
 
-`src/api/resources/crud-resource.ts` extends `Resource<T>` with standard CRUD operations. The constructor prepends `/api/` to the base path:
+`src/api/resources/crud-resource.ts` extends `Resource<T>` with standard CRUD operations. Since commit `798958f` every entity type shares the single `/api/entities` collection and is discriminated by its `entityType`, which the resource sends as the `entity_type` query parameter or request-body field. There is no per-type collection path.
 
 ```ts
 class CrudResource<T extends EntityRecord = EntityRecord> extends Resource<T> {
-  constructor(basePath: string, transport: Transport) {
-    super(`/api/${basePath}`, transport);
+  /** Discriminator sent as `entity_type` on every request. */
+  readonly entityType: EntityType;
+
+  constructor(entityType: EntityType, transport: Transport) {
+    super('/api/entities', transport);
+    this.entityType = entityType;
   }
 }
 ```
 
 | Method | HTTP Verb | URL Pattern | Notes |
 |--------|-----------|-------------|-------|
-| `list(opts?)` | `GET` | `/api/{basePath}` | Query params: `q`, `filter.{key}`, `sortKey`, `sortDir` |
-| `get(id)` | `GET` | `/api/{basePath}/{id}` | Optional `{ signal }` config |
-| `create(values)` | `POST` | `/api/{basePath}` | Body is `Record<string, unknown>` |
-| `update(id, values)` | `PATCH` | `/api/{basePath}/{id}` | Body is `Record<string, unknown>` |
-| `remove(id)` | `DELETE` | `/api/{basePath}/{id}` | Returns `DeleteResponse { deleted: true, id }` |
-| `related(id)` | `GET` | `/api/{basePath}/{id}/related` | Returns `RelatedResult` |
-| `checkUnique(key, value, excludeId?)` | `GET` | `/api/{basePath}/check-unique` | Query params: `key`, `value`, `excludeId`. Returns `boolean` |
+| `list(query?)` | `GET` | `/api/entities` | Query params: `entity_type` (always), `page`, `size`, `search`, `status`, `tag`, `geo.*`, `bbox.*`, `sort` |
+| `create(values)` | `POST` | `/api/entities` | Body is `Record<string, unknown>` with `entity_type` injected |
+| `update(id, values)` | `PATCH` | `/api/entities/{id}` | Body is `Record<string, unknown>` |
+| `remove(id)` | `DELETE` | `/api/entities/{id}` | 204 No Content, no body |
+| `listTypes()` | `GET` | `/api/entities/types` | Distinct entity types present |
+| `related(id)` | `GET` | `/api/entities/{id}` + `/relationships` + `/events` | Composes entity, relationship edges, and event history. Returns `RelatedResult` |
+| `checkUnique(key, value, excludeId?)` | `GET` | `/api/entities/check-unique` | Query params: `entity_type`, `key`, `value`, `excludeId`. Returns `boolean` |
 
 ### Entity Resource Classes
 
-Five entity-specific resource classes extend `CrudResource`:
+Five entity-specific resource classes extend `CrudResource`. Each one passes its entity type to `super(...)`; the base path is the same for all of them.
 
-| Class | Base Path | Full API Prefix |
-|-------|-----------|-----------------|
-| `CustomerResource` | `customers` | `/api/customers` |
-| `SiteResource` | `sites` | `/api/sites` |
-| `EquipmentResource` | `equipment` | `/api/equipment` |
-| `TechnicianResource` | `technicians` | `/api/technicians` |
-| `WorkOrderResource` | `work-orders` | `/api/work-orders` |
+| Class | Entity type | Collection path |
+|-------|-------------|-----------------|
+| `CustomerResource` | `customer` | `/api/entities` |
+| `SiteResource` | `site` | `/api/entities` |
+| `EquipmentResource` | `equipment` | `/api/entities` |
+| `TechnicianResource` | `technician` | `/api/entities` |
+| `WorkOrderResource` | `work_order` | `/api/entities` |
 
 All are defined in `src/api/resources/entity-resources.ts`.
 
@@ -435,19 +465,9 @@ function getEntityResource(type: EntityType, transport?: Transport): CrudResourc
 function clearResourceCache(): void;
 ```
 
-- `getEntityResource(type)` creates a `CrudResource` using the `BASE_PATHS` mapping and the current transport from `getTransport()`.
+- `getEntityResource(type)` creates a `CrudResource` for that entity type against the current transport from `getTransport()`. There is no base-path map to register: the entity type travels with the request, not in the URL.
 - Resources are cached by `EntityType`. If a cached resource exists and no explicit transport is passed, the cached instance is returned.
 - Call `clearResourceCache()` when the transport changes (e.g. switching from mock to real API) to flush cached resources that still hold a reference to the old transport.
-
-`BASE_PATHS` mapping:
-
-| EntityType | Base Path |
-|------------|-----------|
-| `customer` | `customers` |
-| `site` | `sites` |
-| `equipment` | `equipment` |
-| `technician` | `technicians` |
-| `work_order` | `work-orders` |
 
 ---
 
@@ -475,46 +495,37 @@ Storage key: `mb-data-v1` in localStorage. The store is seeded on first load and
 
 ### Mock Transport URL Routing
 
-`src/api/mock-transport.ts` adapts mockDb to the `Transport` interface. It parses incoming request URLs and routes them to the correct mockDb function.
+`src/api/mock-transport.ts` adapts mockDb to the `Transport` interface. It parses incoming request URLs and routes them to the correct mockDb function. The mock mirrors the live protocol: a single `/api/entities` collection discriminated by `entity_type`, Spring `Page<T>` envelopes on list, and 204/no-body deletes.
+
+> **Scope.** The mock backend is a MonoBlocks demo affordance, not part of the HTTP layer. A project that ports the HTTP layer into a different codebase can skip it entirely, or keep it to get the same seeded demo data. See the [porting guide](Porting-HTTP-Layer-to-Another-Project) for the "do not port" list.
 
 **URL parsing convention:**
 
 ```
-/api/{collection}/{id}/{action}
+/api/entities/{id}/{action}
 ```
 
 | Segment | Meaning | Example |
 |---------|---------|---------|
-| `collection` | Plural entity name, mapped to `EntityType` via `SEGMENT_TO_TYPE` | `customers`, `work-orders` |
-| `id` | Record identifier | `cust-001` |
-| `action` | Sub-resource or action | `related`, `check-unique` |
-
-**`SEGMENT_TO_TYPE` mapping:**
-
-| URL Segment | EntityType |
-|-------------|-----------|
-| `customers` | `customer` |
-| `sites` | `site` |
-| `equipment` | `equipment` |
-| `technicians` | `technician` |
-| `work-orders` | `work_order` |
+| `entities` | The single collection. Any other resource name is rejected | `entities` |
+| `id` | Record identifier, or the reserved `types` / `check-unique` | `cust-001` |
+| `action` | Sub-resource | `relationships`, `events` |
 
 **Routing table:**
 
 | Method | URL | mockDb call |
 |--------|-----|-------------|
-| `GET` | `/api/{collection}` | `list(type, { q, filters, sort })` |
-| `GET` | `/api/{collection}/{id}` | `getRecord(type, id)` |
-| `GET` | `/api/{collection}/{id}/related` | `related(type, id)` |
-| `GET` | `/api/{collection}/check-unique` | `checkUnique(type, key, value, excludeId)` |
-| `POST` | `/api/{collection}` | `create(type, data)` |
-| `PATCH` | `/api/{collection}/{id}` | `update(type, id, data)` |
-| `DELETE` | `/api/{collection}/{id}` | `remove(type, id)` |
-| `POST` | `/api/reset` | `reset()` (special case, no collection) |
+| `GET` | `/api/entities` | `list(type, { q, filters, sort })`, paged |
+| `GET` | `/api/entities/types` | distinct entity types present |
+| `GET` | `/api/entities/check-unique` | `checkUnique(type, key, value, excludeId)` |
+| `GET` | `/api/entities/{id}` | `getRecord(type, id)` — the type is resolved from the id prefix |
+| `GET` | `/api/entities/{id}/relationships` | empty page (the mock has no edges) |
+| `GET` | `/api/entities/{id}/events` | empty page |
+| `POST` | `/api/entities` | `create(type, data)` — returns 201 |
+| `PATCH` | `/api/entities/{id}` | `update(type, id, data)` |
+| `DELETE` | `/api/entities/{id}` | `remove(type, id)` — returns 204, no body |
 
-POST collection requests return status `201`; all others return `200`.
-
-The `check-unique` route handles two patterns: `/api/{collection}/check-unique` (where `check-unique` is the action) and `/api/{collection}/{id}` where `id === 'check-unique'`. Both route to the same mockDb call.
+POST requests return status `201`; `DELETE` returns `204`; all others return `200`.
 
 ### Transport Resolver
 
@@ -556,44 +567,49 @@ import type { Transport } from '@/http/types';
 
 export class ContractResource extends CrudResource<EntityRecord> {
   constructor(transport: Transport) {
-    super('contracts', transport);   // base path → /api/contracts
+    super('contract', transport);   // entity type → entity_type on every request
   }
 }
 ```
 
 For non-CRUD endpoints, extend `Resource` directly and add custom methods using the protected `get`, `post`, `patch`, `del`, `request` helpers.
 
-### Step 3: Register the Base Path
+### Step 3: Register the Entity Type
 
-In `src/api/resources/entity-resource-factory.ts`, add the mapping:
+There is no base path to register. Since commit `798958f` every entity type shares the single `/api/entities` collection, and the entity type travels with the request as the `entity_type` query parameter or body field. `src/api/resources/entity-resource-factory.ts` holds no path map — it caches one `CrudResource` per `EntityType`.
+
+Register the new type in the schema instead:
 
 ```ts
-const BASE_PATHS: Record<EntityType, string> = {
+// src/schema/types.ts
+export const ENTITY_TYPES = [
+  'customer',
+  'site',
+  'equipment',
+  'technician',
+  'work_order',
+  'contract',       // add this line
+] as const;
+```
+
+And add its schema config (fields, relations, display rules, nav paths) to `SCHEMA` in `src/schema/config.tsx`.
+
+### Step 4: Add the Mock Storage Key
+
+If using the mock backend, the per-type key is a mock-storage concern, not a URL path. Add it to `STORE_KEYS` in `src/schema/config.tsx`:
+
+```ts
+export const STORE_KEYS: Record<EntityType, CollectionKey> = {
   customer: 'customers',
   site: 'sites',
   equipment: 'equipment',
   technician: 'technicians',
-  work_order: 'work-orders',
+  work_order: 'work_orders',
   contract: 'contracts',       // add this line
 };
 ```
 
-### Step 4: Add the Mock Collection Key
-
-If using the mock backend, add the collection key to `SEGMENT_TO_TYPE` in `src/api/mock-transport.ts`:
-
-```ts
-const SEGMENT_TO_TYPE: Record<string, EntityType> = {
-  customers: 'customer',
-  sites: 'site',
-  equipment: 'equipment',
-  technicians: 'technician',
-  'work-orders': 'work_order',
-  contracts: 'contract',       // add this line
-};
-```
-
-Also add the collection key to the `DataStore` interface and `STORE_KEYS` in `src/schema/types.ts` and `src/schema/config.tsx`, and provide seed data in `src/api/seed.ts`.
+Also add the collection key to the `DataStore` interface in `src/schema/types.ts`, and provide seed data in `src/api/seed.ts`. The mock transport needs no change: it already routes the single `entities` collection and reads the type from `entity_type`.
 
 ### Step 5: Create TanStack Query Hooks
 
@@ -873,9 +889,9 @@ test('createApiClient injects baseURL', async () => {
 | `src/http/middlewares/offline.ts` | 23 | Placeholder -- not yet implemented |
 | `src/http/middlewares/cache.ts` | 23 | Placeholder -- not yet implemented |
 | `src/http/middlewares/index.ts` | 12 | Barrel re-exports |
-| `src/api/resources/crud-resource.ts` | 133 | `CrudResource<T>` with REST mapping |
-| `src/api/resources/entity-resources.ts` | 52 | 5 entity resource classes |
-| `src/api/resources/entity-resource-factory.ts` | 52 | Cached factory + `BASE_PATHS` |
+| `src/api/resources/crud-resource.ts` | 133 | `CrudResource<T>` over the single `/api/entities` collection |
+| `src/api/resources/entity-resources.ts` | 52 | 5 entity resource classes, one per entity type |
+| `src/api/resources/entity-resource-factory.ts` | 52 | Cached factory, one `CrudResource` per `EntityType` |
 | `src/api/mock-transport.ts` | 149 | URL routing to mockDb |
 | `src/api/transport-resolver.ts` | 41 | Transport singleton with swap support |
 | `src/api/mockDb.ts` | 394 | Mock backend with latency + localStorage |

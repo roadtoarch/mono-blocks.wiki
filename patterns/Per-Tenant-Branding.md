@@ -2,7 +2,7 @@
 type: Pattern
 title: Per-Tenant Branding
 description: Subdomain-based tenant resolution, Keycloak multi-client, dynamic OIDC, runtime CSS theming
-last_updated: '2026-09-04'
+last_updated: '2026-10-21'
 ---
 
 # Per-Tenant Branding
@@ -10,6 +10,8 @@ last_updated: '2026-09-04'
 This page documents the solution for end-to-end per-tenant identity: Keycloak login pages, frontend subdomain routing, runtime theming, and backend tenant validation. The solution brief is at `docs/solution-per-tenant-branding.md`.
 
 **Status:** Proposed
+
+> **Where the code lives.** The tenant module — resolution, theme application, OIDC factory, and the branded shells — ships in the `frontend_old` app, not in the tracked `frontend/` app. `frontend/src/` has no `tenant/`, no `auth/`, and no `ThemeToggle` component. Every file path below therefore points at `frontend_old/`, which is where the implementation and the reference `AppShell` live.
 
 ## Problem
 
@@ -20,6 +22,7 @@ The SPAT platform serves multiple tenants (forestry companies) on a single deplo
 - One Carbon v11 theme (default BCGov styling)
 
 Each tenant should feel like they have their own branded experience:
+
 1. **Login page** — tenant logo, tenant color scheme, tenant name
 2. **App shell** — tenant-specific primary color, logo in header
 3. **URL** — `<tenant>.localhost:5173` (subdomain-per-tenant)
@@ -53,7 +56,7 @@ graph TB
 
 **Resolution flow:**
 
-```
+```text
 URL → window.location.hostname
     → extract subdomain ("acme")
     → fetch /tenants.json (static manifest)
@@ -65,8 +68,8 @@ URL → window.location.hostname
 
 | File | Purpose |
 |------|---------|
-| `frontend/public/tenants.json` | Static tenant manifest |
-| `frontend/src/tenant/resolveTenant.ts` | Subdomain → tenant config lookup |
+| `frontend_old/public/tenants.json` | Static tenant manifest |
+| `frontend_old/src/tenant/resolveTenant.ts` | Subdomain → tenant config lookup |
 
 **`tenants.json` structure:**
 
@@ -93,7 +96,7 @@ URL → window.location.hostname
 }
 ```
 
-**Vite config change:** Add `server.allowedHosts: [".localhost"]` to allow wildcard subdomain resolution in development.
+**Vite config change:** `server.allowedHosts: ['.localhost']` in `frontend_old/vite.config.ts` allows wildcard subdomain resolution in development. Already shipped.
 
 ### Phase 2 — Keycloak Multi-Client Setup
 
@@ -133,7 +136,17 @@ export function createOidcConfig(tenant: TenantConfig): AuthConfig {
 }
 ```
 
-`main.tsx` resolves the tenant before creating the OIDC provider and passes it to `<App>`.
+`frontend_old/src/main.tsx` resolves the tenant before creating the OIDC provider and passes it to the provider tree:
+
+```ts
+// frontend_old/src/main.tsx
+const tenant = await resolveTenant();
+applyTenantTheme(tenant.theme);
+applyTenantTypography(tenant.typography);
+
+const { authProviderProps, userManager } = createOidcConfig(tenant);
+// ... mount <TenantProvider value={tenant}><AuthProvider ...>...</AuthProvider></TenantProvider>
+```
 
 ### Phase 4 — Carbon v11 Runtime Theming
 
@@ -177,7 +190,7 @@ This ensures the **client** determines which `tenant_id` is in the token, even i
 
 ## Implementation Sequence
 
-```
+```text
 Phase 1: Tenant resolution (frontend)     ← no infra changes
     │
     ├── Phase 2: Keycloak multi-client    ← realm.json + themes
@@ -200,21 +213,21 @@ Phase 1: Tenant resolution (frontend)     ← no infra changes
 
 | File | Purpose |
 |------|---------|
-| `frontend/public/tenants.json` | Tenant manifest (slug → config) |
-| `frontend/src/tenant/resolveTenant.ts` | Subdomain → tenant resolution |
-| `frontend/src/tenant/applyTheme.ts` | Runtime CSS custom property injection |
-| `frontend/public/tenants/<slug>/logo.svg` | Per-tenant logo assets |
+| `frontend_old/public/tenants.json` | Tenant manifest (slug → config) |
+| `frontend_old/src/tenant/resolveTenant.ts` | Subdomain → tenant resolution |
+| `frontend_old/src/tenant/applyTheme.ts` | Runtime CSS custom property injection |
+| `frontend_old/public/tenants/<slug>/logo.svg` | Per-tenant logo assets |
 | `keycloak/themes/<tenant>/` | Per-tenant Keycloak login themes |
 
 ### Modified Files
 
 | File | Change |
 |------|--------|
-| `frontend/src/auth/oidcConfig.ts` | Static config → `createOidcConfig(tenant)` factory |
-| `frontend/src/main.tsx` | Resolve tenant before creating OIDC provider |
-| `frontend/src/App.tsx` | Accept `tenant` prop; apply theme on mount |
-| `frontend/src/components/AppShell.tsx` | Replace hardcoded branding with tenant display name + logo |
-| `frontend/vite.config.ts` | Add `server.allowedHosts: [".localhost"]` |
+| `frontend_old/src/auth/oidcConfig.ts` | Static config → `createOidcConfig(tenant)` factory (the deprecated `oidcConfig` export already delegates to `createOidcConfig` with a fallback tenant) |
+| `frontend_old/src/main.tsx` | Resolve tenant before creating the OIDC provider; apply theme and typography; mount `TenantProvider` |
+| `frontend_old/src/components/layouts/AppShellRouter.tsx` | Picks `TopNavLayout` or `SideNavLayout` from the tenant's `layout` setting — the branded shell entry point (there is no `App.tsx` in either app) |
+| `frontend_old/src/components/AppShell.tsx` | Deprecated re-export of `layouts/AppShellRouter`; replace hardcoded branding with the tenant display name + logo in the layouts it re-exports |
+| `frontend_old/vite.config.ts` | Add `server.allowedHosts: ['.localhost']` (already shipped) |
 | `keycloak/import/realm-forest.json` | Add per-tenant clients + protocol mappers |
 | `docker-compose.yml` | Mount `keycloak/themes/` into Keycloak container |
 

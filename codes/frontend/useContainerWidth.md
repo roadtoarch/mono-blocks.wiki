@@ -2,12 +2,14 @@
 type: Code
 title: useContainerWidth Hook
 description: ResizeObserver-based React hook that returns a ref, the container width, and a Carbon-style breakpoint bucket.
-last_updated: '2026-09-15'
+last_updated: '2026-10-21'
 ---
 
 # useContainerWidth Hook
 
 Observes the width of a DOM element with `ResizeObserver` and returns both the raw pixel width and a breakpoint bucket. This lets a component react to the size of its own container rather than the browser viewport.
+
+> **Status: shipped, not yet wired.** The hook lives at `frontend/src/hooks/useContainerWidth/index.ts` and is exported from the `frontend/src/hooks/index.ts` barrel, but **no tracked component consumes it** — `useContainerWidth` appears nowhere in `frontend/src` outside its own file. The tracked app drives its container-aware behaviour with **CSS container queries** instead (`container-name: main` on `.mb-main`, `container-name: table` on `.mb-table-wrapper`, `container-name: kpi-grid` on `.mb-kpi-grid`, with `@container` rules at the bottom of `frontend/src/styles/components.scss`). Reach for the hook only when the React tree must change, not for a purely visual change.
 
 ## Public interface
 
@@ -24,7 +26,9 @@ export interface UseContainerWidthResult {
   breakpoint: ContainerBreakpoint;
 }
 
-export function useContainerWidth(options?: UseContainerWidthOptions): UseContainerWidthResult;
+export const useContainerWidth = (
+  options?: UseContainerWidthOptions,
+): UseContainerWidthResult;
 ```
 
 ## Return shape
@@ -85,14 +89,14 @@ export function ResponsivePanel() {
 ## Related
 
 - [Container-Aware Responsive Layout](Container-Aware-Responsive-Layout) — the pattern this hook implements
-- [EntityTable](EntityTable) — a component that consumes the hook
+- [EntityTable](EntityTable) — the upstream nr-waste-plus component that consumed the hook
 
 ## Metadata for tooling
 
 | Key | Value |
 |---|---|
-| `source_file` | `frontend/src/hooks/useContainerWidth.ts` |
+| `source_file` | `frontend/src/hooks/useContainerWidth/index.ts` |
 | `exported_symbols` | `useContainerWidth`, `ContainerBreakpoint`, `UseContainerWidthOptions`, `UseContainerWidthResult` |
 | `default_breakpoints` | `sm: < 320px`, `md: 320px–671px`, `lg: >= 672px` |
-| `related_scss_classes` | `.mb-entity-cards`, `.mb-entity-card*` |
+| `related_scss_classes` | `.mb-main` (`container-name: main`), `.mb-table-wrapper` (`container-name: table`), `.mb-kpi-grid` (`container-name: kpi-grid`) |
 | `convention` | Return `{ ref, width, breakpoint }`; thresholds overridable via `breakpoints` option |

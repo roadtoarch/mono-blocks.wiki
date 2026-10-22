@@ -2,14 +2,16 @@
 type: ADR
 title: 'ADR-002: Carbon Token Overrides'
 description: Runtime CSS custom property overrides instead of Sass theme customization for per-tenant branding
-last_updated: '2026-09-04'
+last_updated: '2026-10-21'
 ---
 
 # ADR-002: Carbon Token Overrides
 
 ## Status
 
-Accepted. Implemented in `frontend/src/styles/tokens.scss` (332 lines) and `frontend/src/tenant/applyTheme.ts` (110 lines). Build passes (`yarn build` ✅), lint passes (`yarn lint` ✅).
+Accepted. Implemented in `frontend/src/styles/tokens.scss` (624 lines) and `frontend_old/src/tenant/applyTheme.ts` (110 lines). Build passes (`yarn build` ✅), lint passes (`yarn lint` ✅).
+
+> **Where each file lives.** The token layer the tracked app ships is `frontend/src/styles/tokens.scss` (624 lines). The runtime tenant override this decision is about ships in the `frontend_old` app, at `frontend_old/src/tenant/applyTheme.ts` (110 lines) — the tracked `frontend/` app has no `tenant/` directory and no runtime tenant override. The cascade examples below quote the `frontend_old` token layer's attribute selectors (`[data-theme='light']` and `[data-theme='dark']`, in `frontend_old/src/styles/tokens.scss`); the tracked token layer switches on `[data-carbon-theme='g100']` instead — see [Light/Dark Mode and System Preference](Light-Dark-Mode-and-System-Preference).
 
 ## Context
 
@@ -39,7 +41,7 @@ Three-layer cascade (last wins):
 3. **applyTheme.ts** — Inline `document.documentElement.style.setProperty()` has highest specificity, applies tenant primary color
 
 ```typescript
-// frontend/src/tenant/applyTheme.ts
+// frontend_old/src/tenant/applyTheme.ts
 export function applyTenantTheme(theme: TenantTheme): void {
   const root = document.documentElement;
   
@@ -164,7 +166,7 @@ Create CSS module variants for each tenant:
 
 ### Cascade Order
 
-```
+```text
 Carbon v11 defaults (@carbon/react package)
   ↓ overridden by
 tokens.scss (:root, [data-theme='light'], [data-theme='dark'])

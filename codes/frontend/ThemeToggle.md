@@ -2,17 +2,19 @@
 type: Code
 title: ThemeToggle Component
 description: Light/dark mode toggle using React 19 useSyncExternalStore, Carbon IconButton, and localStorage
-last_updated: '2026-09-04'
+last_updated: '2026-10-21'
 ---
 
 # ThemeToggle Component
 
 Toggle button that switches between light and dark colour modes. Reads current theme from `document.documentElement.dataset.theme`, persists to `localStorage`, and uses Carbon's `IconButton` with Sun/Moon icons.
 
+> **Where this component lives.** `ThemeToggle` ships in the **`frontend_old`** app, at `frontend_old/src/components/ThemeToggle/index.tsx` (92 lines). The tracked `frontend/` app has **no** `ThemeToggle` component and no `data-theme` attribute — it uses a different mechanism entirely: a Carbon theme/skin store in `frontend/src/stores/theme.ts` that writes `data-carbon-theme` (`white` | `g100`) and `data-mb-skin` (`cornerstone` | `mono` | `ember`) and persists them under the `localStorage` keys `mb-theme` and `mb-skin`, exposed through the `useTheme` hook at `frontend/src/hooks/useTheme/index.ts`. This page documents the `frontend_old` component; the tracked app's light/dark behaviour is covered by [Light/Dark Mode and System Preference](Light-Dark-Mode-and-System-Preference).
+
 ## Public Interface
 
 ```typescript
-export function ThemeToggle(): React.ReactElement
+export const ThemeToggle = (): React.ReactElement;
 ```
 
 **Returns:** A Carbon `IconButton` component with Sun or Moon icon depending on current theme.
@@ -83,17 +85,25 @@ The `try/catch` handles cases where `localStorage` is unavailable (private brows
 A blocking inline `<script>` in `index.html` restores the saved theme before React mounts:
 
 ```html
-<!DOCTYPE html>
+<!-- frontend_old/index.html -->
+<!doctype html>
 <html lang="en">
   <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>frontend</title>
+
+    <!-- Inline script: restore saved colour-mode before first paint to
+         avoid a flash of wrong-theme content. -->
     <script>
-      (function() {
+      (function () {
         try {
-          var theme = localStorage.getItem('theme-preference');
-          if (theme === 'dark' || theme === 'light') {
-            document.documentElement.dataset.theme = theme;
+          var t = localStorage.getItem('theme-preference');
+          if (t === 'light' || t === 'dark') {
+            document.documentElement.dataset.theme = t;
           }
-        } catch (e) {}
+        } catch (_) {}
       })();
     </script>
   </head>
@@ -111,8 +121,8 @@ This prevents the flash of incorrect theme that would occur if React had to moun
 ### TopNavLayout
 
 ```tsx
-// frontend/src/layouts/TopNavLayout.tsx
-import { ThemeToggle } from '../components/ThemeToggle';
+// frontend_old/src/components/layouts/TopNavLayout.tsx
+import { ThemeToggle } from '../ThemeToggle';
 
 export function TopNavLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -130,8 +140,8 @@ export function TopNavLayout({ children }: { children: React.ReactNode }) {
 ### SideNavLayout
 
 ```tsx
-// frontend/src/layouts/SideNavLayout.tsx
-import { ThemeToggle } from '../components/ThemeToggle';
+// frontend_old/src/components/layouts/SideNavLayout.tsx
+import { ThemeToggle } from '../ThemeToggle';
 
 export function SideNavLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -168,12 +178,12 @@ Both layouts place `ThemeToggle` within `HeaderGlobalBar`, which positions it in
 ### Component Source
 
 ```typescript
-// frontend/src/components/ThemeToggle.tsx (92 lines)
+// frontend_old/src/components/ThemeToggle/index.tsx (92 lines)
 import { Moon, Sun } from '@carbon/icons-react';
 import { IconButton } from '@carbon/react';
 import { useCallback, useSyncExternalStore } from 'react';
 
-export function ThemeToggle(): React.ReactElement {
+export const ThemeToggle = (): React.ReactElement => {
   const theme = useSyncExternalStore(subscribe, getSnapshot);
 
   const handleToggle = useCallback(() => {
@@ -192,7 +202,7 @@ export function ThemeToggle(): React.ReactElement {
       {isDark ? <Sun size={20} /> : <Moon size={20} />}
     </IconButton>
   );
-}
+};
 ```
 
 ### Helper Functions

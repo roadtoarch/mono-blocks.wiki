@@ -2,7 +2,7 @@
 type: Pattern
 title: Middleware Authoring Guide
 description: How to write, register, and test custom middlewares for the API Connection Layer pipeline
-last_updated: '2026-10-10'
+last_updated: '2026-10-21'
 ---
 
 # Pattern: Middleware Authoring Guide
@@ -37,7 +37,7 @@ type Middleware = (
 
 - `ctx` is **mutable** — modify `ctx.config.headers`, `ctx.config.params`, or `ctx.meta` before calling `next()` to affect what the transport sends.
 - `res` (returned from `await next()`) is **mutable** — modify `res.meta` to pass data to upstream consumers.
-- `next()` calls the next middleware (or the transport, if this is the last middleware). **Calling `next()` more than once throws an error.**
+- `next()` calls the next middleware (or the transport, if this is the last middleware). **Calling `next()` again while the previous call is still in flight throws an error.** A *settled* call may be re-invoked — see [The `next()` Guard](#the-next-guard).
 
 ## Canonical Example
 
@@ -256,6 +256,10 @@ its `next` was mocked). The `inFlight` set replaced it; the integration
 tests in `src/http/middlewares/retry.unit.test.ts` (`retry through compose`)
 pin the behavior end-to-end.
 
+> **Known defect in the tracked `frontend/`.** `frontend/src/http/compose.ts` lines 26-41 still contain the pre-fix monotonic guard (`if (i <= index) throw new Error('next() called multiple times')`). The file was last touched on 2026-09-16, before the fix was written up. The `inFlight` implementation above is the canonical one — it lives in the untracked reference copy `frontend_old/src/http/compose.ts` lines 41-69, and it is the version reproduced in the [porting guide](Porting-HTTP-Layer-to-Another-Project). A porting project should copy the implementation above, not the tracked file.
+>
+> **Copy the integration tests too.** The end-to-end `retry through compose` suite lives in `frontend_old/src/http/middlewares/retry.unit.test.ts` (the `describe('retry through compose')` block, around line 225). The tracked `frontend/src/http/middlewares/retry.unit.test.ts` only exercises retry with a **mocked** `next`, which never reaches the composition engine — that is exactly why the regression went unnoticed. A porting project should copy both that block and the matching `compose.unit.test.ts` from the reference copy.
+
 ## Testing Pattern
 
 Mock `next` as a resolved promise:
@@ -320,6 +324,7 @@ In code review, look for:
 
 - [Resource-Pattern-Guide](Resource-Pattern-Guide) — how typed resource classes consume the pipeline
 - [API-Connection-Layer](API-Connection-Layer) — full architecture overview of the middleware pipeline
+- [Porting-HTTP-Layer-to-Another-Project](Porting-HTTP-Layer-to-Another-Project) — the canonical pipeline to copy into a different codebase, with the complete file contents
 
 ## See Also
 

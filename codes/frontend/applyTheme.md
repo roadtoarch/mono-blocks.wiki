@@ -2,12 +2,14 @@
 type: Code
 title: applyTheme Module
 description: Runtime tenant theme application that sets Carbon v11 custom properties and injects Google Fonts
-last_updated: '2026-09-04'
+last_updated: '2026-10-21'
 ---
 
 # applyTheme Module
 
 Runtime tenant theme application. Sets Carbon v11 `--cds-*` custom properties and injects Google Fonts `<link>` tags based on tenant configuration. Called from `main.tsx` after tenant resolution, before React mount.
+
+> **Where this module lives.** `applyTheme.ts` ships in the **`frontend_old`** app, at `frontend_old/src/tenant/applyTheme.ts` (110 lines). The tracked `frontend/` app has **no** `tenant/` directory and no runtime tenant override at all — it uses a Carbon theme/skin store in `frontend/src/stores/theme.ts` exposed through the `frontend/src/hooks/useTheme/` hook, with its token layer in `frontend/src/styles/tokens.scss`. This page documents the `frontend_old` module; the tenant-resolution flow around it is in [Per-Tenant Theming](Per-Tenant-Theming).
 
 ## Public Interface
 
@@ -27,7 +29,7 @@ export const CURATED_FONT_FAMILIES: readonly string[]
 
 ## applyTenantTheme
 
-Sets 9 Carbon custom properties on `document.documentElement` based on the tenant's primary color.
+Sets 10 Carbon custom properties on `document.documentElement` based on the tenant's primary color.
 
 ### Signature
 
@@ -39,7 +41,7 @@ export function applyTenantTheme(theme: TenantTheme): void
 
 | Parameter | Type | Description |
 |---|---|---|
-| `theme` | `TenantTheme` | Tenant theme configuration from `tenants.json` |
+| `theme` | `TenantTheme` | Tenant theme configuration from `frontend_old/public/tenants.json` |
 
 ### TenantTheme Type
 
@@ -173,10 +175,10 @@ If a `<link>` tag with id `"tenant-google-font"` already exists, its `href` is u
 
 ## Integration
 
-Called from `main.tsx` after tenant resolution:
+Called from `frontend_old/src/main.tsx` after tenant resolution, before React mount:
 
 ```typescript
-// frontend/src/main.tsx
+// frontend_old/src/main.tsx
 import { applyTenantTheme, applyTenantTypography } from './tenant/applyTheme';
 
 async function bootstrap() {
@@ -207,7 +209,7 @@ bootstrap();
 CSS custom properties resolve in this order (last wins):
 
 1. **Carbon v11 defaults** — `@carbon/react` package sets initial `--cds-*` values
-2. **tokens.scss** — `:root, [data-theme='light']` and `[data-theme='dark']` override with OKLCH palette
+2. **`frontend_old/src/styles/tokens.scss`** — `:root, [data-theme='light']` and `[data-theme='dark']` override with the OKLCH palette
 3. **applyTheme.ts** — Inline `document.documentElement.style.setProperty()` has highest specificity
 
 Inline styles from `applyTheme.ts` override `tokens.scss` without `!important`. This enables per-tenant branding while maintaining the design system's light/dark mode support.

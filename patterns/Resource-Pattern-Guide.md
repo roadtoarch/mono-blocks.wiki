@@ -2,7 +2,7 @@
 type: Pattern
 title: Resource Pattern Guide
 description: How to create typed Resource classes, extend CrudResource for CRUD entities, and handle 204 responses
-last_updated: '2026-09-15'
+last_updated: '2026-10-21'
 ---
 
 # Pattern: Resource Pattern Guide
@@ -11,18 +11,20 @@ last_updated: '2026-09-15'
 > **Domain:** HTTP / API Connection Layer
 > **Applies to:** TypeScript, `frontend/src/api/`
 > **Enforced by:** Code review
-> **Last updated:** 2026-09-15
+> **Last updated:** 2026-10-21
 > **Status:** Current
 
 ## Overview
 
-`Resource<T>` is a base class that wraps a `Transport` function with typed convenience methods for common HTTP patterns (GET, POST, PATCH, DELETE). `CrudResource<T>` extends it with full CRUD operations (`list`, `get`, `create`, `update`, `remove`, `related`, `checkUnique`). Concrete resources extend one of these, set a `basePath`, and add entity-specific methods with accurate type signatures.
+`Resource<T>` is a base class that wraps a `Transport` function with typed convenience methods for common HTTP patterns (GET, POST, PATCH, DELETE). `CrudResource<T>` extends it with the full CRUD surface (`list`, `create`, `update`, `remove`, `listTypes`, `relationships`, `events`, `related`, `checkUnique`). Concrete resources extend one of these and add entity-specific methods with accurate type signatures.
+
+> Porting this base class into a different codebase? The [Porting the HTTP Layer to Another Project](Porting-HTTP-Layer-to-Another-Project) guide carries the canonical `Resource<T>` with the complete source of the whole HTTP layer.
 
 ## Purpose
 
 Each backend entity needs a consistent way to call the API pipeline without repeating URL construction, header setup, and 204 handling. The Resource base class provides that consistency, ensuring every request flows through the middleware pipeline while keeping resource methods type-safe and framework-agnostic.
 
-`CrudResource<T>` goes further — for the common case of schema-driven CRUD entities, it provides all 7 standard operations in one class, eliminating boilerplate per entity type.
+`CrudResource<T>` goes further — for the common case of schema-driven CRUD entities, it provides the whole entity surface in one class, eliminating boilerplate per entity type.
 
 Without this pattern, every hook or service would construct URLs by hand, set `Content-Type` inline, and handle 204 responses ad hoc — leading to divergent patterns and missed edge cases.
 
@@ -31,20 +33,24 @@ Without this pattern, every hook or service would construct URLs by hand, set `C
 ### Resource<T> — Base Class
 
 ```typescript
-class Resource<T> {
-  protected readonly basePath: string;
-  protected readonly transport: Transport;
+class Resource<T = unknown> {
+  readonly basePath: string;
+  readonly transport: Transport;
 
   constructor(basePath: string, transport: Transport);
 
-  protected get<R = T>(path?: string, config?: Partial<RequestConfig>): Promise<R>;
+  async get<R = T>(path?: string, config?: Partial<RequestConfig>): Promise<R>;
   protected post<R = T>(path?: string, data?: unknown, config?: Partial<RequestConfig>): Promise<R>;
   protected patch<R = T>(path?: string, data?: unknown, config?: Partial<RequestConfig>): Promise<R | undefined>;
   protected del<R = T>(path?: string, config?: Partial<RequestConfig>): Promise<R | undefined>;
 
-  protected request<R = unknown>(method: HttpMethod, path: string, config?: Partial<RequestConfig>): Promise<ResponseContext<R>>;
+  protected request<R = T>(method: HttpMethod, path: string, config?: Partial<RequestConfig>): Promise<R>;
 }
 ```
+
+`request()` resolves with the **deserialised body**, not the whole `ResponseContext`. A non-2xx status never resolves — the transport throws an `HttpError` (or a `RedirectError` for a 3xx), so a caller never has to inspect a status code to know whether the call succeeded.
+
+> **Known defect in the tracked `frontend/`.** The tracked `frontend/src/http/types.ts` has no `RedirectError` — the hierarchy is `ApiError` → `HttpError` / `NetworkError` / `AbortError` — and `frontend/src/http/resource.ts` throws a plain `HttpError` for any status outside 2xx, so a 3xx surfaces as `HttpError`, not `RedirectError`. The tracked `frontend/src/http/transport.ts` also sets `validateStatus: () => true`, so every status resolves and the error is raised outside the middleware pipeline. The canonical model — 3xx is not a success, surfaces as `RedirectError`, and is never retried — is specified in [API-Connection-Layer](API-Connection-Layer) and [ADR-003: HTTP Layer Contract for Ports](ADR-003-HTTP-Layer-Contract-for-Ports) and carried in full by the [porting guide](Porting-HTTP-Layer-to-Another-Project). A porting project should implement the canonical model, not copy the tracked file.
 
 Key design decisions:
 
@@ -57,29 +63,32 @@ Key design decisions:
 
 ```typescript
 class CrudResource<T extends EntityRecord> extends Resource<T> {
-  constructor(basePath: string, transport: Transport);
+  /** Discriminator sent as `entity_type` on every request. */
+  readonly entityType: EntityType;
 
-  list(opts?: ListOptions): Promise<ListResponse>;
-  get(id: string, config?: Partial<RequestConfig>): Promise<T>;
-  create(values: Partial<T>): Promise<T>;
-  update(id: string, values: Partial<T>): Promise<T>;
-  remove(id: string): Promise<DeleteResponse>;
+  constructor(entityType: EntityType, transport: Transport);
+
+  list(query?: EntityListQuery): Promise<Page<T>>;
+  create(values: Record<string, unknown>): Promise<T>;
+  update(id: string, values: Record<string, unknown>): Promise<T>;
+  remove(id: string): Promise<void>;
+  listTypes(): Promise<string[]>;
   related(id: string): Promise<RelatedResult>;
-  checkUnique(key: string, value: string, excludeId?: string): Promise<UniqueCheckResponse>;
+  checkUnique(key: string, value: unknown, excludeId?: string): Promise<boolean>;
 }
 ```
 
-REST mapping:
+REST mapping — every entity type shares the single `/api/entities` collection and is discriminated by the `entity_type` query parameter or body field:
 
 | Method | HTTP | URL pattern |
 |--------|------|-------------|
-| `list(opts)` | `GET` | `/api/{collection}?page=&size=&q=&...` |
-| `get(id)` | `GET` | `/api/{collection}/{id}` |
-| `create(values)` | `POST` | `/api/{collection}` |
-| `update(id, values)` | `PATCH` | `/api/{collection}/{id}` |
-| `remove(id)` | `DELETE` | `/api/{collection}/{id}` |
-| `related(id)` | `GET` | `/api/{collection}/{id}/related` |
-| `checkUnique(key, value)` | `GET` | `/api/{collection}/check-unique?key=&value=` |
+| `list(query)` | `GET` | `/api/entities?entity_type=&page=&size=&search=&status=&sort=` |
+| `create(values)` | `POST` | `/api/entities` |
+| `update(id, values)` | `PATCH` | `/api/entities/{id}` |
+| `remove(id)` | `DELETE` | `/api/entities/{id}` |
+| `listTypes()` | `GET` | `/api/entities/types` |
+| `related(id)` | `GET` | `/api/entities/{id}` + `/relationships` + `/events` |
+| `checkUnique(key, value)` | `GET` | `/api/entities/check-unique?entity_type=&key=&value=` |
 
 **Important:** All CrudResource methods call `this.request()` directly — never `this.get()`/`this.post()` from a subclass, as they cause infinite recursion due to method shadowing.
 
@@ -96,39 +105,40 @@ import type { Transport } from '@/http/types';
 
 export class CustomerResource extends CrudResource<EntityRecord> {
   constructor(transport: Transport) {
-    super('/api/customers', transport);
+    super('customer', transport);
   }
 }
 
 export class SiteResource extends CrudResource<EntityRecord> {
   constructor(transport: Transport) {
-    super('/api/sites', transport);
+    super('site', transport);
   }
 }
 
 export class EquipmentResource extends CrudResource<EntityRecord> {
   constructor(transport: Transport) {
-    super('/api/equipment', transport);
+    super('equipment', transport);
   }
 }
 
 export class TechnicianResource extends CrudResource<EntityRecord> {
   constructor(transport: Transport) {
-    super('/api/technicians', transport);
+    super('technician', transport);
   }
 }
 
 export class WorkOrderResource extends CrudResource<EntityRecord> {
   constructor(transport: Transport) {
-    super('/api/work-orders', transport);
+    super('work_order', transport);
   }
 }
 ```
 
 Each resource:
+
 1. Extends `CrudResource<EntityRecord>`, which extends `Resource<EntityRecord>`
-2. Sets `basePath` to the REST collection path (e.g. `/api/customers`)
-3. Inherits all 7 CRUD methods (`list`, `get`, `create`, `update`, `remove`, `related`, `checkUnique`)
+2. Passes its **entity type** to `super(...)`; the collection path is `/api/entities` for every type
+3. Inherits the CRUD methods (`list`, `create`, `update`, `remove`, `listTypes`, `related`, `checkUnique`)
 
 ### Custom Resource (non-CRUD endpoints)
 
@@ -155,34 +165,33 @@ export class UserResource extends Resource<UserSummary> {
     return this.request<UsersPageResponse>('GET', '', {
       params: { page, size },
       signal,
-    }).then(res => res.data);
+    });
   };
 
   readonly invite = (request: InviteUserRequest): Promise<string> => {
-    return this.request<string>('POST', '/invite', { data: request })
-      .then(res => res.data);
+    return this.request<string>('POST', '/invite', { data: request });
   };
 
   readonly updateStatus = async (userId: string, enabled: boolean): Promise<void> => {
-    const res = await this.request('PATCH', `/${encodeURIComponent(userId)}/status`, { data: { enabled } });
-    if (res.status === 204) return;
+    await this.request('PATCH', `/${encodeURIComponent(userId)}/status`, { data: { enabled } });
   };
 
   readonly updateRoles = async (userId: string, roles: string[]): Promise<void> => {
-    const res = await this.request('PATCH', `/${encodeURIComponent(userId)}/roles`, { data: { roles } });
-    if (res.status === 204) return;
+    await this.request('PATCH', `/${encodeURIComponent(userId)}/roles`, { data: { roles } });
   };
 }
 ```
 
-**Critical:** Always call `this.request()` directly in custom methods — never `this.get()`/`this.post()` from a subclass, as method shadowing causes infinite recursion.
+`request()` already resolves with the deserialised body, so there is nothing to unwrap. A 204 response resolves with no body, and `patch` / `del` turn that into `undefined`.
+
+**Critical:** Always call `this.request()` directly in custom methods. It is the only helper whose signature does not change shape between the base class and a subclass, so it is the only call that cannot shadow itself.
 
 ## Anti-Pattern (What to Avoid)
 
 ### Calling this.get() from a subclass
 
 ```typescript
-// ❌ Infinite recursion — CrudResource.get(id) shadows Resource.get(path)
+// ❌ CrudResource.get(id) shadows Resource.get(path)
 export class CustomerResource extends CrudResource<EntityRecord> {
   readonly list = (opts?: ListOptions) => {
     return this.get<ListResponse>('', { params: opts }); // ← infinite recursion
@@ -190,7 +199,7 @@ export class CustomerResource extends CrudResource<EntityRecord> {
 }
 ```
 
-**Why this is wrong:** When a subclass overrides a base class method (e.g. `CrudResource.get(id)` shadows `Resource.get(path)`), calling `this.get()` from the subclass hits the subclass's own method, causing infinite recursion. Always call `this.request()` directly.
+**Why this is wrong:** When a subclass overrides a base class method with a different shape (e.g. `CrudResource.get(id)` shadowing `Resource.get(path)`), calling `this.get()` from the subclass hits the subclass's own method, and the call recurses forever. The tracked `CrudResource` does not override `get`, so `this.get(path)` is safe today — but the hazard returns the moment a subclass adds a `get(id)`. Always call `this.request()` directly.
 
 ### Constructing URLs outside the Resource
 
@@ -220,11 +229,11 @@ const fetchUsers = async (page: number) => {
 // ❌ Assumes every PATCH returns a body
 const updateStatus = async (userId: string, enabled: boolean) => {
   const res = await this.request('PATCH', `/${userId}/status`, { data: { enabled } });
-  return res.data; // res.data is undefined when server returns 204
+  return res.data; // res IS the body — there is no `.data` to read
 };
 ```
 
-**Why this is wrong:** The `patch` and `del` methods return `R | undefined` because 204 No Content has no body. Accessing properties on `undefined` causes runtime errors. The correct pattern is to return `void` when the endpoint is known to return 204.
+**Why this is wrong:** `request()` resolves with the deserialised body, so `res` is already the payload. Reading `res.data` returns `undefined`. The `patch` and `del` helpers return `R | undefined` because 204 No Content has no body — access the resolved value directly, and type the method as returning `void` when the endpoint is known to return 204.
 
 ## How to Create a New Resource
 
@@ -237,19 +246,12 @@ const updateStatus = async (userId: string, enabled: boolean) => {
 
    export class InvoiceResource extends CrudResource<EntityRecord> {
      constructor(transport: Transport) {
-       super('/api/invoices', transport);
+       super('invoice', transport);
      }
    }
    ```
 
-   Then register it in `entity-resource-factory.ts`:
-   
-   ```typescript
-   const BASE_PATHS: Record<string, string> = {
-     // ...existing entries...
-     invoice: '/api/invoices',
-   };
-   ```
+   The constructor takes the **entity type**, not a base path. Every entity type shares the single `/api/entities` collection and is discriminated by the `entity_type` query parameter or body field, so there is no path map to register. The factory caches one `CrudResource` per `EntityType`; see [API-Connection-Layer](API-Connection-Layer) for the registration steps.
 
 2. **For custom endpoints** — extend `Resource<T>` and add typed methods:
 
@@ -268,11 +270,11 @@ const updateStatus = async (userId: string, enabled: boolean) => {
      }
 
      readonly list = (signal?: AbortSignal): Promise<ThingResponse[]> => {
-       return this.request<ThingResponse[]>('GET', '', { signal }).then(res => res.data);
+       return this.request<ThingResponse[]>('GET', '', { signal });
      };
 
      readonly create = (data: Omit<ThingResponse, 'id'>): Promise<ThingResponse> => {
-       return this.request<ThingResponse>('POST', '', { data }).then(res => res.data);
+       return this.request<ThingResponse>('POST', '', { data });
      };
    }
    ```
@@ -307,12 +309,12 @@ const updateStatus = async (userId: string, enabled: boolean) => {
 The `request` method builds the full URL as `basePath + path`:
 
 ```typescript
-// basePath = '/api/customers'
+// basePath = '/api/users'
 
-this.request('GET', '')              // → /api/customers
-this.request('GET', '/check-unique') // → /api/customers/check-unique
-this.request('GET', `/${id}`)        // → /api/customers/{id}
-this.request('PATCH', `/${id}`, { data: values })  // → /api/customers/{id}
+this.request('GET', '')              // → /api/users
+this.request('GET', '/check-unique') // → /api/users/check-unique
+this.request('GET', `/${id}`)        // → /api/users/{id}
+this.request('PATCH', `/${id}`, { data: values })  // → /api/users/{id}
 ```
 
 Always start `path` with `/` (or pass `''` for the base). The `basePath` does not include a trailing slash, and the `path` should not include a leading slash duplication.
@@ -325,23 +327,22 @@ this.request('GET', `/${encodeURIComponent(userId)}`)
 
 ## 204 No Content Handling
 
-`patch` and `del` in `Resource<T>` check for HTTP 204 and return `undefined`:
+`patch` and `del` in `Resource<T>` resolve with `undefined` when the server answers 204 No Content:
 
 ```typescript
 protected async patch<R = T>(path = '', data?: unknown, config?: Partial<RequestConfig>): Promise<R | undefined> {
   const res = await this.request<R>('PATCH', path, { ...config, data });
-  if (res.status === 204) return undefined;
-  return res.data;
+  // 204 No Content → undefined
+  if ((res as unknown) === undefined || (res as unknown) === null) return undefined;
+  return res;
 }
 ```
 
-`CrudResource` methods handle 204 internally:
+`CrudResource` methods handle 204 internally by typing the result as `void`:
 
 ```typescript
-async update(id: string, values: Partial<T>): Promise<T> {
-  const res = await this.request<T>('PATCH', id, { data: values });
-  if (res.status === 204) return undefined as T;
-  return res.data;
+async remove(id: string): Promise<void> {
+  await this.request<unknown>('DELETE', id);
 }
 ```
 
@@ -349,12 +350,11 @@ When an endpoint is known to return 204, type the method as returning `Promise<v
 
 ```typescript
 readonly updateStatus = async (userId: string, enabled: boolean): Promise<void> => {
-  const res = await this.request('PATCH', `/${encodeURIComponent(userId)}/status`, { data: { enabled } });
-  if (res.status === 204) return;
+  await this.request('PATCH', `/${encodeURIComponent(userId)}/status`, { data: { enabled } });
 };
 ```
 
-`get` and `post` do not handle 204 — they always return `res.data`. If an endpoint might return 204 on GET or POST, call `request()` directly and check `res.status`.
+`get` and `post` do not handle 204 — they always resolve with the body the server sent. If an endpoint might return 204 on GET or POST, call `request()` directly and treat an empty body as no result.
 
 ## Entity Resource Factory
 
@@ -450,11 +450,11 @@ readonly uploadAvatar = (file: File): Promise<AvatarResponse> => {
   return this.request<AvatarResponse>('POST', '/avatar', {
     data: file,
     headers: { 'Content-Type': 'multipart/form-data' },
-  }).then(res => res.data);
+  });
 };
 ```
 
-For methods that need access to the full `ResponseContext` (e.g. to read a `Location` header), call `this.request()` and work with the returned `ResponseContext` directly instead of unwrapping `.data`.
+`request()` resolves with the body, so there is no `.data` to unwrap. A method that needs a response **header** (a `Location`, a rate-limit counter) cannot get it from `request()` — the body is all it returns. Read it from the `headers` middleware instead: configure `extractHeaders` on the client and read `res.meta.headers` in the caller.
 
 ## Detection
 
@@ -471,12 +471,13 @@ In code review, look for:
 - [Middleware-Authoring-Guide](Middleware-Authoring-Guide) — how middlewares intercept requests before they reach the transport
 - [New-API-Entry-Guide](New-API-Entry-Guide) — step-by-step procedure for wiring new backend entities
 - [API-Connection-Layer](API-Connection-Layer) — full architecture overview of the pipeline
+- [Porting-HTTP-Layer-to-Another-Project](Porting-HTTP-Layer-to-Another-Project) — the canonical `Resource<T>` and the rest of the HTTP layer to copy into a different codebase
 
 ## See Also
 
 - `frontend/src/http/resource.ts` — `Resource<T>` base class source
-- `frontend/src/api/resources/crud-resource.ts` — `CrudResource<T>` with 7 CRUD methods
+- `frontend/src/api/resources/crud-resource.ts` — `CrudResource<T>` and the full REST mapping
 - `frontend/src/api/resources/entity-resources.ts` — concrete entity resource classes
 - `frontend/src/api/resources/entity-resource-factory.ts` — cached factory for CRUD resources
 - `frontend/src/api/mock-transport.ts` — mock transport that routes URLs to mockDb
-- `frontend/src/hooks/useEntityList.ts` — TanStack Query hooks using the factory pattern
+- `frontend/src/hooks/useEntityList/index.ts` — TanStack Query hooks using the factory pattern

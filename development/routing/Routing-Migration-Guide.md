@@ -2,7 +2,7 @@
 type: Guide
 title: Routing Migration Guide
 description: Step-by-step conversion of the nr-waste-plus code-based TanStack Router tree into the mono-blocks file-based conventions, targeting frontend_old — registry to files, HOC guards to layouts and beforeLoad
-last_updated: '2026-10-12'
+last_updated: '2026-10-21'
 ---
 
 # Routing Migration Guide
@@ -63,10 +63,12 @@ app's folder-based naming:
   component: withLazyLayout(WasteSearchPage), isSideMenu: true, protected: true }
 ```
 
-becomes:
+becomes this file — **to be created**; `frontend_old/src/routes/_authenticated/search.tsx`
+does not exist in the tracked tree yet, and the snippet below is the
+migration's target content, not a quote from disk:
 
 ```typescript
-// frontend_old/src/routes/_authenticated/search.tsx
+// frontend_old/src/routes/_authenticated/search.tsx  ← create this file
 import { createFileRoute } from '@tanstack/react-router';
 import { SearchLocate } from '@carbon/icons-react';
 
@@ -103,8 +105,13 @@ frontend_old/src/routes/
     ├── _admin/
     │   └── users.tsx        # flag-gated layout (shipped) → users/index.tsx
     ├── _offline.tsx            # offline-only subtree — shipped (was withOfflineSupport)
-    └── search.tsx
+    └── search.tsx              # ← target state; the file is created in Step 2
 ```
+
+Every entry above marked *shipped* exists in `frontend_old` today.
+`search.tsx` does not: it is the file Step 2 creates out of the reference
+app's `/search` registry entry, and it appears in this tree as the target
+state, not the current one.
 
 `_authenticated.tsx` keeps its `useEffect` guard for now but moves the
 decision into `beforeLoad`, reading auth from **router context** (passed
