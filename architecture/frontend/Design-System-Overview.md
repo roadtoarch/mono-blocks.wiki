@@ -96,7 +96,7 @@ See [ADR-001: OKLCH Color Space](ADR-001-OKLCH-Color-Space) for full rationale.
 
 Override Carbon `--cds-*` custom properties at runtime instead of Sass theme customization. Enables runtime switching without recompilation, works with existing Carbon components (no fork), and supports per-tenant branding via `applyTheme.ts` inline styles.
 
-See [ADR-002: Carbon Token Overrides](ADR-002-Carbon-Token-Overrides) for implementation details.
+See [ADR-003: Carbon Token Overrides](ADR-003-Carbon-Token-Overrides) for implementation details.
 
 ### Light/Dark Mode Architecture
 
@@ -137,7 +137,7 @@ See [applyTheme Module](applyTheme) for full API.
 ## Decision Records
 
 - [ADR-001: OKLCH Color Space](ADR-001-OKLCH-Color-Space) — Why OKLCH over HSL/RGB
-- [ADR-002: Carbon Token Overrides](ADR-002-Carbon-Token-Overrides) — Runtime override strategy vs Sass customization
+- [ADR-003: Carbon Token Overrides](ADR-003-Carbon-Token-Overrides) — Runtime override strategy vs Sass customization
 
 ## Interactive Prototype (Removed)
 

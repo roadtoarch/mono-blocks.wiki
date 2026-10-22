@@ -8,7 +8,7 @@
 * [Middleware Authoring Guide](/patterns/Middleware-Authoring-Guide.md) - How to write, register, and test custom middlewares for the API Connection Layer pipeline
 * [Resource Pattern Guide](/patterns/Resource-Pattern-Guide.md) - How to create typed Resource classes, extend CrudResource for CRUD entities, and handle 204 responses
 * [New API Entry Guide](/patterns/New-API-Entry-Guide.md) - Step-by-step guide for wiring new backend entities: schema, Resource, entity-type registration, hooks, components
-* [API Connection Layer](/patterns/API-Connection-Layer.md) - Full architecture of the Koa-style middleware pipeline, Resource pattern, mock transport, and transport resolver
+* [API Connection Layer Pattern](/patterns/API-Connection-Layer-Pattern.md) - Full architecture of the Koa-style middleware pipeline, Resource pattern, mock transport, and transport resolver
 * [Porting the HTTP Layer to Another Project](/patterns/Porting-HTTP-Layer-to-Another-Project.md) - Self-contained normative guide for copying the HTTP/API layer into a codebase that authenticates with AWS Amplify v6 + Cognito
 * [Typed Query-String URLs](/patterns/Typed-Query-String-URLs.md) - Type-safe query strings in TanStack Router — zod schema, validateSearch, loaderDeps, and typed Link/navigate writers
 * [Router Pattern Guide](/patterns/Router-Pattern-Guide.md) - Building a file-based TanStack Router app — the router's real extension seams for offline gating, RBAC, redirect hardening, feature flags, and telemetry

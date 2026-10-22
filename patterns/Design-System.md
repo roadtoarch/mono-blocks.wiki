@@ -11,6 +11,8 @@ The SPAT Multi-Tenant Design System provides a flexible, per-tenant theming laye
 
 **Specification:** `DESIGN.md` at the repository root.
 
+> **Where the code lives.** The runtime tenant half of this system — `resolveTenant()`, `applyTenantTheme()`, `applyTenantTypography()`, and the `tenants.json` manifest — ships in the `frontend_old` app (`frontend_old/src/tenant/applyTheme.ts`, `frontend_old/public/tenants.json`). The tracked `frontend/` app has no `tenant/` directory and no `ThemeToggle` component; its theme handling is a separate Carbon theme/skin store (`frontend/src/stores/theme.ts`, `frontend/src/hooks/useTheme/`) that persists `data-carbon-theme` and `data-mb-skin` on `<html>`. The token layer is the one thing both apps have: `frontend/src/styles/tokens.scss` in the tracked app is the evolved form of `frontend_old/src/styles/tokens.scss`, which is the original `DESIGN.md` v1.0.0 transcription. So the tenant-runtime paths below point at `frontend_old/`, while the two `frontend/src/styles/` paths point at the tracked app.
+
 ## Core Principles
 
 1. **Per-tenant flexibility** — Each tenant defines their own primary color, logo, font family, and content without code changes.

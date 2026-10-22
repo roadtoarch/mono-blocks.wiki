@@ -50,7 +50,7 @@ class Resource<T = unknown> {
 
 `request()` resolves with the **deserialised body**, not the whole `ResponseContext`. A non-2xx status never resolves — the transport throws an `HttpError` (or a `RedirectError` for a 3xx), so a caller never has to inspect a status code to know whether the call succeeded.
 
-> **Known defect in the tracked `frontend/`.** The tracked `frontend/src/http/types.ts` has no `RedirectError` — the hierarchy is `ApiError` → `HttpError` / `NetworkError` / `AbortError` — and `frontend/src/http/resource.ts` throws a plain `HttpError` for any status outside 2xx, so a 3xx surfaces as `HttpError`, not `RedirectError`. The tracked `frontend/src/http/transport.ts` also sets `validateStatus: () => true`, so every status resolves and the error is raised outside the middleware pipeline. The canonical model — 3xx is not a success, surfaces as `RedirectError`, and is never retried — is specified in [API-Connection-Layer](API-Connection-Layer) and [ADR-003: HTTP Layer Contract for Ports](ADR-003-HTTP-Layer-Contract-for-Ports) and carried in full by the [porting guide](Porting-HTTP-Layer-to-Another-Project). A porting project should implement the canonical model, not copy the tracked file.
+> **Known defect in the tracked `frontend/`.** The tracked `frontend/src/http/types.ts` has no `RedirectError` — the hierarchy is `ApiError` → `HttpError` / `NetworkError` / `AbortError` — and `frontend/src/http/resource.ts` throws a plain `HttpError` for any status outside 2xx, so a 3xx surfaces as `HttpError`, not `RedirectError`. The tracked `frontend/src/http/transport.ts` also sets `validateStatus: () => true`, so every status resolves and the error is raised outside the middleware pipeline. The canonical model — 3xx is not a success, surfaces as `RedirectError`, and is never retried — is specified in [API Connection Layer Pattern](API-Connection-Layer-Pattern) and [ADR-004: HTTP Layer Contract for Ports](ADR-004-HTTP-Layer-Contract-for-Ports) and carried in full by the [porting guide](Porting-HTTP-Layer-to-Another-Project). A porting project should implement the canonical model, not copy the tracked file.
 
 Key design decisions:
 
@@ -251,7 +251,7 @@ const updateStatus = async (userId: string, enabled: boolean) => {
    }
    ```
 
-   The constructor takes the **entity type**, not a base path. Every entity type shares the single `/api/entities` collection and is discriminated by the `entity_type` query parameter or body field, so there is no path map to register. The factory caches one `CrudResource` per `EntityType`; see [API-Connection-Layer](API-Connection-Layer) for the registration steps.
+   The constructor takes the **entity type**, not a base path. Every entity type shares the single `/api/entities` collection and is discriminated by the `entity_type` query parameter or body field, so there is no path map to register. The factory caches one `CrudResource` per `EntityType`; see [API Connection Layer Pattern](API-Connection-Layer-Pattern) for the registration steps.
 
 2. **For custom endpoints** — extend `Resource<T>` and add typed methods:
 
@@ -470,7 +470,7 @@ In code review, look for:
 
 - [Middleware-Authoring-Guide](Middleware-Authoring-Guide) — how middlewares intercept requests before they reach the transport
 - [New-API-Entry-Guide](New-API-Entry-Guide) — step-by-step procedure for wiring new backend entities
-- [API-Connection-Layer](API-Connection-Layer) — full architecture overview of the pipeline
+- [API Connection Layer Pattern](API-Connection-Layer-Pattern) — full architecture overview of the pipeline
 - [Porting-HTTP-Layer-to-Another-Project](Porting-HTTP-Layer-to-Another-Project) — the canonical `Resource<T>` and the rest of the HTTP layer to copy into a different codebase
 
 ## See Also

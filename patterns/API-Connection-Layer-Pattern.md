@@ -1,17 +1,17 @@
 ---
 type: Pattern
-title: API Connection Layer
+title: API Connection Layer Pattern
 description: Full architecture of the Koa-style middleware pipeline, Resource pattern, mock transport, and transport resolver
 last_updated: '2026-10-21'
 ---
 
-# Pattern: API Connection Layer
+# API Connection Layer Pattern
 
 The MonoBlocks frontend uses a Koa-style middleware pipeline to handle all HTTP communication. Every request flows through a composable stack of middlewares (auth, tracing, retry, headers) before reaching a transport function that executes the actual network call. The same `Resource<T>` pattern works against both the mock database and a real backend -- swapping transports requires one function call.
 
 This document covers the full stack from React hooks down to the wire.
 
-> **Porting this layer elsewhere?** The [Porting the HTTP Layer to Another Project](Porting-HTTP-Layer-to-Another-Project) guide carries the canonical contract and the complete file contents for a project that authenticates with AWS Amplify v6 + Cognito. Where this page and that guide disagree, the guide wins: it states the status to error model and the `compose()` guard semantics that the tracked `frontend/` still has to catch up with. See also [ADR-003: HTTP Layer Contract for Ports](ADR-003-HTTP-Layer-Contract-for-Ports).
+> **Porting this layer elsewhere?** The [Porting the HTTP Layer to Another Project](Porting-HTTP-Layer-to-Another-Project) guide carries the canonical contract and the complete file contents for a project that authenticates with AWS Amplify v6 + Cognito. Where this page and that guide disagree, the guide wins: it states the status to error model and the `compose()` guard semantics that the tracked `frontend/` still has to catch up with. See also [ADR-004: HTTP Layer Contract for Ports](ADR-004-HTTP-Layer-Contract-for-Ports).
 
 ---
 
@@ -290,7 +290,7 @@ Planned behaviour: cache GET responses with configurable TTL, serve stale-while-
 
 The transport does **not** set `validateStatus: () => true`. Axios therefore rejects every non-2xx response, and `mapAxiosError()` maps the rejection onto the MonoBlocks error hierarchy. That is what lets the retry middleware see a 5xx at all: a status that resolves never reaches the retry policy.
 
-> **Known defect in the tracked `frontend/`.** `src/http/transport.ts` line 114 *does* set `validateStatus: () => true`, so a 500 resolves instead of throwing, and the non-2xx `HttpError` is thrown later at `src/http/resource.ts` lines 83-85 — outside the pipeline. The retry middleware therefore never fires for an HTTP error in the tracked app. The canonical model below is the contract to implement. See [ADR-003: HTTP Layer Contract for Ports](ADR-003-HTTP-Layer-Contract-for-Ports) and the [porting guide](Porting-HTTP-Layer-to-Another-Project).
+> **Known defect in the tracked `frontend/`.** `src/http/transport.ts` line 114 *does* set `validateStatus: () => true`, so a 500 resolves instead of throwing, and the non-2xx `HttpError` is thrown later at `src/http/resource.ts` lines 83-85 — outside the pipeline. The retry middleware therefore never fires for an HTTP error in the tracked app. The canonical model below is the contract to implement. See [ADR-004: HTTP Layer Contract for Ports](ADR-004-HTTP-Layer-Contract-for-Ports) and the [porting guide](Porting-HTTP-Layer-to-Another-Project).
 
 ### Error Mapping
 
@@ -313,7 +313,7 @@ ApiError
 
 ### Canonical Status to Error Model
 
-The contract every implementation of this layer must satisfy. It is recorded in [ADR-003: HTTP Layer Contract for Ports](ADR-003-HTTP-Layer-Contract-for-Ports) and implemented in full by the [porting guide](Porting-HTTP-Layer-to-Another-Project).
+The contract every implementation of this layer must satisfy. It is recorded in [ADR-004: HTTP Layer Contract for Ports](ADR-004-HTTP-Layer-Contract-for-Ports) and implemented in full by the [porting guide](Porting-HTTP-Layer-to-Another-Project).
 
 | Status | Outcome | Error thrown | Retryable |
 |--------|---------|--------------|-----------|
@@ -897,3 +897,14 @@ test('createApiClient injects baseURL', async () => {
 | `src/api/mockDb.ts` | 394 | Mock backend with latency + localStorage |
 | `src/env.ts` | 91 | Zod-validated environment config |
 | `src/schema/types.ts` | 125 | Domain types, `EntityType`, `EntityRecord` |
+
+---
+
+## See Also
+
+- [API Connection Layer](API-Connection-Layer) — the system-level architecture page for the same layer: module map, public interface, dependencies, and known constraints
+- [Porting the HTTP Layer to Another Project](Porting-HTTP-Layer-to-Another-Project) — the canonical HTTP layer to copy into a different codebase, with the complete file contents
+- [ADR-004: HTTP Layer Contract for Ports](ADR-004-HTTP-Layer-Contract-for-Ports) — the status-to-error model, the guard semantics, and the provenance rules
+- [Middleware Authoring Guide](Middleware-Authoring-Guide) — how to write, register, and test custom middlewares
+- [Resource Pattern Guide](Resource-Pattern-Guide) — how to create and wire typed resource classes
+- [New API Entry Guide](New-API-Entry-Guide) — how to wire a new backend entity end to end

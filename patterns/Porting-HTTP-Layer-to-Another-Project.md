@@ -88,7 +88,7 @@ Notes on the edges:
 
 The transport must **not** set `validateStatus: () => true`. Axios rejects non-2xx responses by default, and that default is what the retry middleware depends on. Flattening every status into a resolved response makes the whole 5xx branch of the retry middleware dead code.
 
-This model is recorded in [ADR-003: HTTP Layer Contract for Ports](ADR-003-HTTP-Layer-Contract-for-Ports).
+This model is recorded in [ADR-004: HTTP Layer Contract for Ports](ADR-004-HTTP-Layer-Contract-for-Ports).
 
 ### 1.3 `compose()` guard semantics
 
@@ -149,7 +149,7 @@ Provenance: MonoBlocks `frontend/src/http/types.ts` (tracked, 89 lines). The typ
  *
  * Porting provenance: mono-blocks `frontend/src/http/types.ts` (tracked).
  * The only addition is `RedirectError`, which implements the canonical
- * status to error model (ADR-003).
+ * status to error model (ADR-004).
  */
 
 // ─── HTTP Method ──────────────────────────────────────────────────────────────
@@ -333,7 +333,7 @@ export const compose = (middlewares: Middleware[], transport: Transport): Transp
 
 ### 3.3 `transport.ts`
 
-Provenance: MonoBlocks `frontend_old/src/http/transport.ts` lines 105-141 (the axios call and the error mapping) and `frontend/src/http/transport.ts` lines 83-85 (the 401 `auth:unauthorized` event). The status classification and the removal of `validateStatus: () => true` are the canonical model from ADR-003.
+Provenance: MonoBlocks `frontend_old/src/http/transport.ts` lines 105-141 (the axios call and the error mapping) and `frontend/src/http/transport.ts` lines 83-85 (the 401 `auth:unauthorized` event). The status classification and the removal of `validateStatus: () => true` are the canonical model from ADR-004.
 
 ```ts
 /**
@@ -687,7 +687,7 @@ Provenance: MonoBlocks `frontend_old/src/http/middlewares/retry.ts` lines 46-113
  * `res.meta.retryCount` reports how many retries were used.
  *
  * Porting provenance: mono-blocks `frontend_old/src/http/middlewares/retry.ts`
- * (lines 46-113). The retryable classification follows ADR-003.
+ * (lines 46-113). The retryable classification follows ADR-004.
  */
 
 import { HttpError, NetworkError, RedirectError } from '../types';
@@ -972,7 +972,7 @@ export const request = defaultClient;
 
 ### 3.10 `resource.ts`
 
-Provenance: MonoBlocks `frontend/src/http/resource.ts` (tracked, 88 lines) — the helper shape and the data-returning contract. Two deliberate divergences: the non-2xx handling follows ADR-003 instead of relying on a resolved error response, and the header merge no longer drops the `Content-Type` default.
+Provenance: MonoBlocks `frontend/src/http/resource.ts` (tracked, 88 lines) — the helper shape and the data-returning contract. Two deliberate divergences: the non-2xx handling follows ADR-004 instead of relying on a resolved error response, and the header merge no longer drops the `Content-Type` default.
 
 ```ts
 /**
@@ -1954,19 +1954,19 @@ The tracked `frontend/` versions were not used, for two concrete reasons.
 
 **The transport and retry contract.** `frontend/src/http/transport.ts` line 114 sets `validateStatus: () => true`, so a 500 resolves instead of throwing. `frontend/src/http/middlewares/retry.ts` lines 21-29 retries only `HttpError` and `NetworkError`, so a 500 is invisible to it. The non-2xx `HttpError` is thrown at `frontend/src/http/resource.ts` lines 83-85, outside the pipeline. The net effect in the tracked frontend: the retry middleware never fires for an HTTP error.
 
-The `frontend_old/` copy already has both fixes. This port takes them, plus the status classification from ADR-003, and states one model.
+The `frontend_old/` copy already has both fixes. This port takes them, plus the status classification from ADR-004, and states one model.
 
 ---
 
 ## Related patterns
 
-- [API-Connection-Layer](API-Connection-Layer) — the MonoBlocks HTTP pipeline as it exists in the tracked codebase
+- [API Connection Layer Pattern](API-Connection-Layer-Pattern) — the MonoBlocks HTTP pipeline as it exists in the tracked codebase
 - [Middleware-Authoring-Guide](Middleware-Authoring-Guide) — writing and testing custom middlewares
 - [Resource-Pattern-Guide](Resource-Pattern-Guide) — typed resource classes over the transport
 
 ## See Also
 
-- [ADR-003: HTTP Layer Contract for Ports](ADR-003-HTTP-Layer-Contract-for-Ports) — the status to error model and the guard semantics this page implements
+- [ADR-004: HTTP Layer Contract for Ports](ADR-004-HTTP-Layer-Contract-for-Ports) — the status to error model and the guard semantics this page implements
 - `frontend/src/http/` — the tracked MonoBlocks HTTP module
 - `frontend_old/src/http/` — the untracked reference copy that holds the corrected `compose.ts`
 - `frontend_old/src/offline/` — the untracked reference copy of the offline queue

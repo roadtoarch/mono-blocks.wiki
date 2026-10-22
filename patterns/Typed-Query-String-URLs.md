@@ -1154,7 +1154,7 @@ URL /_app/equipment?page=2&q=pump
   → GET /api/entities?entity_type=equipment&page=1&size=20&search=pump&sort=name,asc
 ```
 
-The `Resource<T>` / `CrudResource<T>` classes, the middleware pipeline, and the Cognito token seam are all documented in [API Connection Layer](API-Connection-Layer) and [Resource Pattern Guide](Resource-Pattern-Guide). The [Porting the HTTP Layer to Another Project](Porting-HTTP-Layer-to-Another-Project) guide carries the complete, copy-pasteable source of that layer for a codebase that authenticates with AWS Amplify v6 + Cognito — including the `TokenProvider` seam that keeps the HTTP layer independent of the identity provider.
+The `Resource<T>` / `CrudResource<T>` classes, the middleware pipeline, and the Cognito token seam are all documented in [API Connection Layer Pattern](API-Connection-Layer-Pattern) and [Resource Pattern Guide](Resource-Pattern-Guide). The [Porting the HTTP Layer to Another Project](Porting-HTTP-Layer-to-Another-Project) guide carries the complete, copy-pasteable source of that layer for a codebase that authenticates with AWS Amplify v6 + Cognito — including the `TokenProvider` seam that keeps the HTTP layer independent of the identity provider.
 
 The two guides compose: this page owns the URL half of the contract, the porting guide owns the wire half.
 
@@ -1549,7 +1549,7 @@ Wiring typed search into a new route:
 
 - [Porting the HTTP Layer to Another Project](Porting-HTTP-Layer-to-Another-Project) — the canonical `Resource<T>`, the middleware pipeline, and the Cognito token seam; the wire half of the contract, of which this page owns the URL half
 - [Resource Pattern Guide](Resource-Pattern-Guide) — typed resource classes over the transport, and the `CrudResource` list query shape that `buildListParams` consumes
-- [API Connection Layer](API-Connection-Layer) — the full middleware pipeline, the resource pattern, and the transport resolver
+- [API Connection Layer Pattern](API-Connection-Layer-Pattern) — the full middleware pipeline, the resource pattern, and the transport resolver
 - [Router Pattern Guide](Router-Pattern-Guide) — route tree layout, file-based routing, path parameters, and the rest of the routing conventions
 - [Middleware Authoring Guide](Middleware-Authoring-Guide) — how middlewares intercept requests before they reach the transport
 

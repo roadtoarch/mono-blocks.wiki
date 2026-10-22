@@ -2907,7 +2907,7 @@ Standing up a new app's router with auth + RBAC + offline gating:
 - [Typed Query String URLs](Typed-Query-String-URLs) — the full typed-search treatment: schema design, coercion, and the headless URL suite.
 - [Middleware Authoring Guide](Middleware-Authoring-Guide) — the HTTP-side middleware pipeline. The router has no equivalent; this is what the router's seams are replacing on the client side.
 - [Resource Pattern Guide](Resource-Pattern-Guide) — typed resource classes that the loaders call.
-- [API Connection Layer](API-Connection-Layer) — the full architecture of the HTTP pipeline.
+- [API Connection Layer Pattern](API-Connection-Layer-Pattern) — the full architecture of the HTTP pipeline.
 
 ### In-repo routing documentation (deep dives)
 

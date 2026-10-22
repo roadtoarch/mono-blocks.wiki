@@ -323,7 +323,7 @@ In code review, look for:
 ## Related Patterns
 
 - [Resource-Pattern-Guide](Resource-Pattern-Guide) — how typed resource classes consume the pipeline
-- [API-Connection-Layer](API-Connection-Layer) — full architecture overview of the middleware pipeline
+- [API Connection Layer Pattern](API-Connection-Layer-Pattern) — full architecture overview of the middleware pipeline
 - [Porting-HTTP-Layer-to-Another-Project](Porting-HTTP-Layer-to-Another-Project) — the canonical pipeline to copy into a different codebase, with the complete file contents
 
 ## See Also

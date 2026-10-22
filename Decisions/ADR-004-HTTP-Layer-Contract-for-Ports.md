@@ -1,11 +1,11 @@
 ---
 type: ADR
-title: 'ADR-003: HTTP Layer Contract for Ports'
+title: 'ADR-004: HTTP Layer Contract for Ports'
 description: Canonical HTTP status-to-error model, compose() guard semantics, and the provenance rules for porting the MonoBlocks HTTP layer into another codebase
 last_updated: '2026-10-21'
 ---
 
-# ADR-003: HTTP Layer Contract for Ports
+# ADR-004: HTTP Layer Contract for Ports
 
 ## Status
 
@@ -130,6 +130,6 @@ The corrected `compose.ts` and the offline queue exist only in an untracked dire
 ## Related
 
 - [Porting the HTTP Layer to Another Project](Porting-HTTP-Layer-to-Another-Project) — the implementation of this contract, with the complete file contents
-- [API Connection Layer](API-Connection-Layer) — the HTTP pipeline as it exists in the tracked codebase
+- [API Connection Layer Pattern](API-Connection-Layer-Pattern) — the HTTP pipeline as it exists in the tracked codebase
 - [Middleware Authoring Guide](Middleware-Authoring-Guide) — the `next()` guard contract and how to write middlewares against it
 - [Resource Pattern Guide](Resource-Pattern-Guide) — typed resource classes over the transport

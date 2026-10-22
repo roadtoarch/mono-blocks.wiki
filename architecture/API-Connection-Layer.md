@@ -282,7 +282,7 @@ The middleware pipeline itself has no runtime dependencies beyond `axios`. TanSt
 ## Known Constraints
 
 - **Single axios boundary.** Any feature requiring a different HTTP library must either replace `transport.ts` or be implemented as a middleware that never calls `next()`.
-- **Canonical status to error model.** The transport rejects every non-2xx status and maps it onto the error hierarchy: 2xx is the only success; 3xx surfaces distinctly as a `RedirectError` (not a success, not retryable); 4xx is not retried except 408 and 429; 5xx is retried with back-off; no response at all is a retryable `NetworkError`; a cancelled request is a non-retryable `AbortError`. The transport must not set `validateStatus: () => true` — that would make every 4xx and 5xx invisible to the retry middleware. See [ADR-003: HTTP Layer Contract for Ports](ADR-003-HTTP-Layer-Contract-for-Ports).
+- **Canonical status to error model.** The transport rejects every non-2xx status and maps it onto the error hierarchy: 2xx is the only success; 3xx surfaces distinctly as a `RedirectError` (not a success, not retryable); 4xx is not retried except 408 and 429; 5xx is retried with back-off; no response at all is a retryable `NetworkError`; a cancelled request is a non-retryable `AbortError`. The transport must not set `validateStatus: () => true` — that would make every 4xx and 5xx invisible to the retry middleware. See [ADR-004: HTTP Layer Contract for Ports](ADR-004-HTTP-Layer-Contract-for-Ports).
 - **`compose()` guard contract.** A concurrent duplicate `next()` throws `next() called multiple times` — two responses must never race through one chain. A *settled* `next()` may be re-invoked: sequential re-entry re-runs the downstream chain, which is the retry middleware's contract. The tracked `frontend/src/http/compose.ts` lines 26-41 still hold the older monotonic guard that rejects any second call and breaks retry through the pipeline; the corrected `inFlight` implementation is in the untracked reference copy `frontend_old/src/http/compose.ts` lines 41-69 and in the [porting guide](Porting-HTTP-Layer-to-Another-Project).
 - **`meta` is untyped.** `ctx.meta` and `res.meta` are `Record<string, unknown>` — middleware contracts are implicit. Callers must know which keys a middleware reads or writes.
 - **Retry does not distinguish idempotence.** The retry middleware retries all 5xx and network errors regardless of whether the request is idempotent (e.g. it will retry a failed POST).
@@ -292,13 +292,14 @@ The middleware pipeline itself has no runtime dependencies beyond `axios`. TanSt
 
 Changes to this page may require updates to [Middleware-Authoring-Guide](Middleware-Authoring-Guide), [Resource-Pattern-Guide](Resource-Pattern-Guide), and any component documentation that references the API layer.
 
-The canonical status to error model and the `compose()` guard contract also live in [ADR-003: HTTP Layer Contract for Ports](ADR-003-HTTP-Layer-Contract-for-Ports) and in the [Porting the HTTP Layer to Another Project](Porting-HTTP-Layer-to-Another-Project) guide, which carries the complete file contents a porting project copies. A change to either rule must be applied in all three places.
+The canonical status to error model and the `compose()` guard contract also live in [ADR-004: HTTP Layer Contract for Ports](ADR-004-HTTP-Layer-Contract-for-Ports) and in the [Porting the HTTP Layer to Another Project](Porting-HTTP-Layer-to-Another-Project) guide, which carries the complete file contents a porting project copies. A change to either rule must be applied in all three places.
 
 ## See Also
 
+- [API Connection Layer Pattern](API-Connection-Layer-Pattern) — the pattern deep-dive for the same layer: the middleware catalogue, the `Resource` pattern, the mock transport, and the tracked-codebase defects
 - [Middleware-Authoring-Guide](Middleware-Authoring-Guide) — how to write, register, and test custom middlewares
 - [Resource-Pattern-Guide](Resource-Pattern-Guide) — how to create and wire typed resource classes
 - [Porting-HTTP-Layer-to-Another-Project](Porting-HTTP-Layer-to-Another-Project) — the canonical HTTP layer to copy into a different codebase, with the complete file contents
-- [ADR-003: HTTP Layer Contract for Ports](ADR-003-HTTP-Layer-Contract-for-Ports) — the status to error model, the guard semantics, and the provenance rules
+- [ADR-004: HTTP Layer Contract for Ports](ADR-004-HTTP-Layer-Contract-for-Ports) — the status to error model, the guard semantics, and the provenance rules
 - [Frontend Architecture](Frontend-Architecture) — overall frontend structure
 - [Identity and Auth](Identity-And-Auth) — Keycloak, OIDC, and the auth flow

@@ -797,7 +797,7 @@ In code review, look for:
   wire typed Resource classes
 - [Middleware-Authoring-Guide](Middleware-Authoring-Guide) — how middlewares
   intercept requests before they reach the transport
-- [API-Connection-Layer](API-Connection-Layer) — full architecture overview
+- [API Connection Layer Pattern](API-Connection-Layer-Pattern) — full architecture overview
   of the middleware pipeline
 
 ## See Also

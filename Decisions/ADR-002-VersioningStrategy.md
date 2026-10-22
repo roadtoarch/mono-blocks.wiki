@@ -1,13 +1,14 @@
 ---
 type: ADR
-title: Versioning Strategy for CI/CD Image Tags
+title: 'ADR-002: Versioning Strategy for CI/CD Image Tags'
 description: Decision to append PR numbers to version strings ({version}.{pr_number}) to ensure unique image tags across concurrent PRs targeting main branch.
 resource: https://github.com/roadtoarch/mono-blocks/tree/main/backend/.github/workflows/pr-open.yml
 tags: [versioning, semver, ci-cd, github-actions, container-registry, image-tags]
 timestamp: 2026-10-04T00:00:00Z
+last_updated: '2026-10-21'
 ---
 
-# ADR-001: Versioning Strategy for CI/CD Image Tags
+# ADR-002: Versioning Strategy for CI/CD Image Tags
 
 ## Status
 
@@ -214,4 +215,4 @@ This ADR documents the decision; the implementation is self-documenting through 
 - Workflow file: [GitHub Actions Workflows](GitHubActionsWorkflows)
 - Dockerfile reference: [Dockerfile Native GraalVM](DockerfileNativeGraalVM)
 - Related ADR: [ADR-001 OKLCH Color Space](ADR-001-OKLCH-Color-Space)
-- Related ADR: [ADR-002 Carbon Token Overrides](ADR-002-Carbon-Token-Overrides)
+- Related ADR: [ADR-003 Carbon Token Overrides](ADR-003-Carbon-Token-Overrides)

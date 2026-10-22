@@ -12,7 +12,7 @@ Recurring solutions and conventions found across the mono-blocks codebase. Each 
 | [Middleware Authoring Guide](Middleware-Authoring-Guide) | How to write, register, and test custom middlewares for the API Connection Layer pipeline |
 | [Resource Pattern Guide](Resource-Pattern-Guide) | How to create typed Resource classes, extend CrudResource for CRUD entities, and handle 204 responses |
 | [New API Entry Guide](New-API-Entry-Guide) | Step-by-step guide for wiring new backend entities into the frontend: schema, Resource, entity-type registration, hooks |
-| [API Connection Layer](API-Connection-Layer) | Full architecture of the Koa-style middleware pipeline, Resource pattern, mock transport, and transport resolver |
+| [API Connection Layer Pattern](API-Connection-Layer-Pattern) | Full architecture of the Koa-style middleware pipeline, Resource pattern, mock transport, and transport resolver |
 | [Porting the HTTP Layer to Another Project](Porting-HTTP-Layer-to-Another-Project) | Self-contained normative guide for copying the HTTP/API layer into a codebase that authenticates with AWS Amplify v6 + Cognito |
 | [Typed Query-String URLs](Typed-Query-String-URLs) | Type-safe query strings in TanStack Router — zod schema, validateSearch, loaderDeps, and typed Link/navigate writers |
 | [Router Pattern Guide](Router-Pattern-Guide) | Building a file-based TanStack Router app — the router's real extension seams for offline gating, RBAC, redirect hardening, feature flags, and telemetry |

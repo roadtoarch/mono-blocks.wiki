@@ -2,7 +2,7 @@
 type: ADR
 title: 'ADR-001: OKLCH Color Space'
 description: Chose OKLCH over HSL/RGB for perceptual uniformity, stable hue, and wide gamut support
-last_updated: '2026-09-04'
+last_updated: '2026-10-21'
 ---
 
 # ADR-001: OKLCH Color Space
@@ -134,5 +134,5 @@ hsl(250, 80%, 50%) → oklch(0.53 0.2 250)
 ## Related
 
 - [OKLCH Token System](OKLCH-Token-System) — Implementation details and extension guide
-- [ADR-002: Carbon Token Overrides](ADR-002-Carbon-Token-Overrides) — How OKLCH primitives map to Carbon tokens
+- [ADR-003: Carbon Token Overrides](ADR-003-Carbon-Token-Overrides) — How OKLCH primitives map to Carbon tokens
 - [Design System Overview](Design-System-Overview) — System boundary and data flow

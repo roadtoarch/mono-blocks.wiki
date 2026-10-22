@@ -34,6 +34,7 @@ mono-blocks is an opinionated full-stack starter for building tenant-aware web a
 - [Decisions](Decisions) — Architecture Decision Records documenting significant design choices, their rationale, and consequences. Read these first to understand why the stack is built the way it is.
 - [Development](Development) — Guides, tooling references, and workflow documentation for developing against the project.
 - [KB](KnowledgeBaseIndex) — Fix guides and implementation notes organized by domain, covering backend, frontend, and Cypress testing.
+- [Wiki Conventions](Wiki-Conventions) — How to name a page, how to link to one, and how to register a new one, so pages cannot collide.
 
 The sidebar links every main collection.
 

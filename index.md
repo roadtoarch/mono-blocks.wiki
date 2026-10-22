@@ -13,3 +13,7 @@ Machine-readable index of the wiki root. It lists every main-level collection. H
 * [Infrastructure](/infrastructure/index.md) - Container infrastructure, Dockerfiles, and deployment environment configurations.
 * [KB](/kb/index.md) - Knowledge base patterns and fixes.
 * [Patterns](/patterns/index.md) - Recurring design patterns and conventions used across the mono-blocks project.
+
+## Root pages
+
+* [Wiki Conventions](/Wiki-Conventions.md) - Rules for naming pages, linking between them, and registering a new page.
